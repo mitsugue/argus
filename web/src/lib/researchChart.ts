@@ -56,8 +56,8 @@ export function validResearchChart(value: unknown): value is ResearchChart {
       && Number.isFinite(n.reachedWithin10SessionsPct) && n.reachedWithin10SessionsPct >= 0 && n.reachedWithin10SessionsPct <= 100 && Number.isFinite(n.sessionsMedian) && n.sessionsMedian >= 0);
 }
 
-/** 動画の白線の山・谷は id が fm-line- で始まり、同じ動画の線は reason が同じ。未来の点が1つ以上ある時は、
- * その線の過ぎた点も全部結んで、動画の白線(1番から最後まで)をそのまま描く。 */
+/** 動画の白線の山・谷は id が fm-line- で始まり、同じ動画の線は reason が同じ。いちばん新しい白線は、
+ * 未来の点が無くなっても、番号の最初から全部を結んで、動画の白線をそのまま描く(常に再現する)。 */
 export function externalPoints(doc: FutureMapDoc | null, chart: ResearchChart) {
   const priced = (doc?.rows ?? []).filter(r => day(r.start) && day(r.end) && r.end >= r.start && r.level
     && positive(r.level.low) && positive(r.level.high) && r.level.high >= r.level.low)
@@ -65,10 +65,11 @@ export function externalPoints(doc: FutureMapDoc | null, chart: ResearchChart) {
       at: (dayNumber(r.start) + dayNumber(r.end)) / 2, low: r.level!.low, high: r.level!.high,
       value: (r.level!.low + r.level!.high) / 2 }))
     .filter(r => r.at >= dayNumber(chart.start) && r.at <= dayNumber(chart.end));
-  const ahead = priced.filter(r => dayNumber(r.end) >= dayNumber(chart.today));
-  const lineReasons = new Set(ahead.filter(r => r.id.startsWith('fm-line-') && r.reason).map(r => r.reason));
-  const past = priced.filter(r => !ahead.includes(r) && r.id.startsWith('fm-line-') && r.reason && lineReasons.has(r.reason));
-  return [...past, ...ahead].sort((a, b) => a.at - b.at);
+  const lines = priced.filter(r => r.id.startsWith('fm-line-') && r.reason);
+  const latest = lines.length ? lines.reduce((a, b) => (b.end > a.end || (b.end === a.end && b.start > a.start) ? b : a)).reason : null;
+  const keep = (r: typeof priced[number]) => dayNumber(r.end) >= dayNumber(chart.today)
+    || (!!latest && r.id.startsWith('fm-line-') && r.reason === latest);
+  return priced.filter(keep).sort((a, b) => a.at - b.at);
 }
 
 /** 欠けたEPSをまたいで線をつながない。 */
