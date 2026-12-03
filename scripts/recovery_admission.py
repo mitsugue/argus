@@ -108,7 +108,7 @@ EXPECTED_RECOVERY_PAYLOAD_DIFF_SHA256 = (
 # This owner-authorized staged analysis delivery pins BOTH implementation diffs. A paired
 # certificate proves only the Recovery half; the existing Product certificate
 # is independently mandatory before merge and before any Pages deployment.
-EXPECTED_PAIRED_PRODUCT_DIFF_SHA256: str | None = "a6ac5a6c3d8983c4d2b71e354888529122f87c2251f370155331055d628e2d2a"
+EXPECTED_PAIRED_PRODUCT_DIFF_SHA256: str | None = "c28643938eb1250fb899bb1f358d27e55308380b56716a4f5561618fe5aff86f"
 PAIRED_CLASSIFICATION = "PRODUCT_AND_RECOVERY"
 
 # This is a one-time owner-authorized Product delivery that necessarily touches
