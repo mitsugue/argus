@@ -105,7 +105,8 @@ US_PRICE_STALL_SECONDS = 1800
 
 
 def us_price_stall_proposals(note, now):
-    """One notice a day while the bridge is alive but sends no US price."""
+    """One notice a day while no US price arrives (2026-12-02: with or without
+    the bridge's heartbeat; the body says which)."""
     if not isinstance(note, dict):
         return []
     at = note.get('at')
@@ -113,11 +114,22 @@ def us_price_stall_proposals(note, now):
         return []
     local = datetime.fromtimestamp(at, _JST)
     when = f'{local.month}/{local.day} {local:%H:%M}'
+    if note.get('heartbeat', True):
+        body = (f'{when}(日本時間)の時点で、橋の心拍は届いていますが、米国株の値段が'
+                '30分以上届いていません。OpenD のログインと橋の様子を確かめてください。'
+                '1日に1回まで知らせます。')
+    else:
+        beat = note.get('lastHeartbeatAt')
+        if isinstance(beat, (int, float)) and not isinstance(beat, bool) and beat > 0:
+            last = datetime.fromtimestamp(beat, _JST)
+            since = f'橋の心拍も {last.month}/{last.day} {last:%H:%M} から届いていません。'
+        else:
+            since = '橋の心拍も届いていません。'
+        body = (f'{when}(日本時間)の時点で、米国株の値段が30分以上届いていません。{since}'
+                'Mac mini の OpenD が動いているかと、橋の様子を確かめてください。'
+                '1日に1回まで知らせます。')
     return [{'key': f'bridge-us-prices:{local:%Y-%m-%d}', 'kind': 'security',
-             'title': 'ARGUS 警報｜米国株の値段が届いていません',
-             'body': (f'{when}(日本時間)の時点で、橋の心拍は届いていますが、米国株の値段が'
-                      '30分以上届いていません。OpenD のログインと橋の様子を確かめてください。'
-                      '1日に1回まで知らせます。'),
+             'title': 'ARGUS 警報｜米国株の値段が届いていません', 'body': body,
              'hash': '#settings', 'due': at, 'expires': at + SECURITY_INTERVAL_SECONDS}]
 
 

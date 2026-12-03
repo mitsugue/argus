@@ -419,7 +419,7 @@ REVIEWED_EXTENSION_BLOBS = {
     'requirements.txt': 'c386fa3dda67a5fa3f25752b87de62954fa8116f',
     'jp_market_valuation.py': '6a593c2da9978d296c1f3f2667cc1a1d54639fb7',
     'docs/V13_6_INDEX_VALUATION.md': '86f949af07f9cee61e570dc11d3062542c832269',
-    'argus_web_push.py': '62a980cb7e9d3c101364c21173cfa6665de59a06',
+    'argus_web_push.py': 'f8c0e46649cc45b54b71be2534ab9800b7d512f9',
     'argus_owner_vault.py': '9c3d105716b1115a205bc69dbbbd18e3a7356457',
     'argus_ai_usage_view.py': 'cd86138feaaa5f61a305b2eaa4e74f2b8de3b163',
     'argus_ai_usage_runtime.py': 'a547929955acabfd3ae74d3cbd9224f1448d2862',
