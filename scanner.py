@@ -19880,22 +19880,33 @@ def _us_regular_open_epoch(now):
         return None
 
 
+# 2026-12-02 (owner, 警報の穴を直す): on 12/1 the bridge's heartbeat stopped
+# together with the prices, and the notice stayed silent all night because it
+# required a live heartbeat. It now speaks whether or not the heartbeat
+# arrives. The watch also waits 30 minutes after this process started, so a
+# restart during the session is not taken for a stall.
+_US_PRICE_STALL_WATCH_SINCE = time.time()
+
+
 def _us_price_stall_note(now=None):
-    """2026-11-21: the bridge is alive (heartbeat within 3 minutes) during the
-    regular session, the session opened 30 minutes ago or more, and no US
-    price has been received in the last 30 minutes. None otherwise."""
+    """During the regular session, 30 minutes or more after the open and after
+    this process started, no US price has been received in the last 30
+    minutes. The note says whether the bridge's heartbeat (within 3 minutes)
+    still arrives. None otherwise."""
     now = time.time() if now is None else now
-    if not _BRIDGE_HB.get("data") or now - float(_BRIDGE_HB.get("receivedAt") or 0) > 180:
-        return None
+    stall = argus_web_push.US_PRICE_STALL_SECONDS
     if not _us_market_open():
         return None
     opened = _us_regular_open_epoch(now)
-    if opened is None or now - opened < argus_web_push.US_PRICE_STALL_SECONDS:
+    if opened is None or now - opened < stall or now - _US_PRICE_STALL_WATCH_SINCE < stall:
         return None
     ages = [now - rec["ts"] for rec in (_PUSHED_QUOTES.get("US") or {}).values() if rec.get("ts")]
-    if ages and min(ages) <= argus_web_push.US_PRICE_STALL_SECONDS:
+    if ages and min(ages) <= stall:
         return None
-    return {"at": now, "lastPriceAgeSeconds": int(min(ages)) if ages else None}
+    beat = float(_BRIDGE_HB.get("receivedAt") or 0) if _BRIDGE_HB.get("data") else 0.0
+    return {"at": now, "lastPriceAgeSeconds": int(min(ages)) if ages else None,
+            "heartbeat": bool(beat) and now - beat <= 180,
+            "lastHeartbeatAt": beat or None}
 
 
 def _web_push_tick():
