@@ -254,6 +254,22 @@ const isDate = (v: unknown): v is string => typeof v === 'string' && /^\d{4}-\d{
  * The saved comparison's anchor date is its latest close. The point's own date
  * stands in when the anchor is absent; when the two disagree nothing is shown.
  */
+/**
+ * The comparison's own closes in yen. When the yen scale (same-session index
+ * PER) is unavailable the comparison is drawn on "anchor date = 100"; the
+ * strip then multiplies by the anchor's yen close (owner report 2026-12-06:
+ * the Today strip showed 日経平均 100 and 昨夜の日経先物 +60100.0% on 12/4).
+ * Null when an ANCHOR_100 document carries no usable anchor close.
+ */
+export function comparisonCloses(comparison: { actual?: unknown; unit?: unknown; actualAnchorPrice?: unknown } | null | undefined): ComparisonPoint[] | null {
+  if (!comparison || !Array.isArray(comparison.actual)) return null;
+  const actual = comparison.actual as ComparisonPoint[];
+  if (comparison.unit !== 'ANCHOR_100') return actual;
+  const anchor = comparison.actualAnchorPrice;
+  if (!finite(anchor) || anchor <= 0) return null;
+  return actual.map(p => ({ ...p, value: finite(p.value) ? p.value * anchor / 100 : p.value }));
+}
+
 function closeDate(sorted: ComparisonPoint[], anchorDate: string | null): string | null {
   const latest = sorted.find(p => p.offsetSessions === 0);
   if (!latest) return null;

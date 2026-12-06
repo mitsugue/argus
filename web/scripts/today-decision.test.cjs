@@ -383,3 +383,59 @@ console.log('自分の銘柄の保留は日本語の短い表示・判断は変�
   assert.equal((surface.match(/toneCurrent=\{toneCurrent && !retained\}/g) || []).length, 2);
   console.log('材料の印は統合AIの見立ての向き・無い/古い/失敗は出さない PASS');
 }
+
+// Owner report 2026-12-06 (12/4 screenshot: 日経平均 100, 昨夜の日経先物 +60100.0%,
+// 5日の値幅 +60094.6%〜): without the yen scale the comparison is drawn on
+// "anchor date = 100"; the strip must convert it with the anchor's yen close.
+{
+  const anchorClose = 59945.2;
+  const shape = Array.from({ length: 21 }, (_, i) => ({ offsetSessions: i - 20, date: `d${i}`, value: 100 * (1 + 0.004 * Math.sin(i)) }));
+  shape[20].value = 100; shape[19].value = 100 / 0.973;
+  const yenCloses = d.comparisonCloses({ unit: 'ANCHOR_100', actualAnchorPrice: anchorClose, actual: shape });
+  assert.equal(yenCloses.length, 21);
+  assert(Math.abs(yenCloses[20].value - anchorClose) < 1e-6, 'the last close is the anchor in yen');
+  assert.equal(yenCloses[20].date, 'd20');
+  const strip = d.decisionStrip(yenCloses, features);
+  assert(Math.abs(strip.close - anchorClose) < 1e-6, String(strip.close));
+  assert(Math.abs(strip.dayChangePct + 2.7) < 1e-9, String(strip.dayChangePct));
+  const raw = d.decisionStrip(shape, features);
+  assert(Math.abs(raw.dayChangePct - strip.dayChangePct) < 1e-9, 'ratios do not change');
+  assert(Math.abs(raw.momentumZ - strip.momentumZ) < 1e-9 && raw.alert === strip.alert, 'alert and momentum do not change');
+  const closeAt = Date.parse('2026-12-04T06:30:00Z');
+  const futures = { price: 60200, tradedAt: '2026-12-04T20:00:00Z' };
+  const gap = d.overnightGap(futures, strip.close, closeAt, false);
+  assert(Math.abs(gap - (60200 / anchorClose - 1) * 100) < 1e-9 && gap < 1, String(gap));
+  // A yen document (or one without a unit) is used as it is.
+  const yenDoc = shape.map(p => ({ ...p, value: p.value * 600 }));
+  assert.equal(d.comparisonCloses({ unit: 'JPY_INDEX_POINTS', actualAnchorPrice: 1, actual: yenDoc }), yenDoc);
+  assert.equal(d.comparisonCloses({ actual: yenDoc }), yenDoc);
+  // ANCHOR_100 without a usable anchor close is not shown as prices.
+  for (const bad of [undefined, null, 0, -1, NaN, '59945']) {
+    assert.equal(d.comparisonCloses({ unit: 'ANCHOR_100', actualAnchorPrice: bad, actual: shape }), null, String(bad));
+  }
+  assert.equal(d.comparisonCloses(undefined), null);
+  assert.equal(d.comparisonCloses({ unit: 'ANCHOR_100', actualAnchorPrice: anchorClose }), null);
+}
+
+// The same 12/4 shape through the strip itself: the price line and the overnight
+// futures line are in yen, never 100 or +60100%.
+{
+  const shape = Array.from({ length: 21 }, (_, i) => ({ offsetSessions: i - 20, date: `2026-11-${String(i + 5).padStart(2, '0')}`,
+    value: 100 * (1 + 0.004 * Math.sin(i)) }));
+  shape[20] = { offsetSessions: 0, date: '2026-12-04', value: 100 }; shape[19].value = 100 / 0.973;
+  const anchorBrief = { calculationSnapshots: { '5': { comparison: { unit: 'ANCHOR_100', actualAnchorPrice: 59945.2,
+    actual: shape, anchorDate: '2026-12-04' },
+    marketFeatureSnapshot: { features: [{ seriesId: 'vix.level', date: '2026-12-03', value: 18.46 }] } } }, chips: { nextEvent: '' } };
+  stripLive = { quote: null, futures: { price: 60200, tradedAt: '2026-12-04T20:00:00Z' } };
+  const html = renderToStaticMarkup(React.createElement(stripContext.exports.TodayDecisionStrip, { brief: anchorBrief }));
+  const line = priceLine(html);
+  assert.ok(line.includes('<b>59,945</b>') && line.includes('-2.7%'), line);
+  assert.ok(html.includes('data-overnight-gap') === false || !/data-overnight-gap="6\d{4}/.test(html), 'no +60100% futures gap');
+  assert.ok(!html.includes('60100.0%') && !/\+60\d{3}\.\d%/.test(html), 'no percent built on 100');
+  const missing = { ...anchorBrief, calculationSnapshots: { '5': { ...anchorBrief.calculationSnapshots['5'],
+    comparison: { ...anchorBrief.calculationSnapshots['5'].comparison, actualAnchorPrice: null } } } };
+  const missingHtml = renderToStaticMarkup(React.createElement(stripContext.exports.TodayDecisionStrip, { brief: missing }));
+  assert.ok(!missingHtml.includes('today-strip__close') && missingHtml.includes('準備中'), 'no anchor close: no price, never 100');
+  stripLive = { quote: null, futures: null };
+  console.log('基準日=100 の比較でも日経平均は円で出す PASS');
+}

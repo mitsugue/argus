@@ -1,7 +1,7 @@
 import React from 'react';
 import type { MarketBrief } from '../../lib/marketBrief';
 import type { ComparisonPoint } from '../../types/japanMarketComparison';
-import { ALERT_HISTORY, ALERT_RAISED_HISTORY, MOMENTUM_Z, liveAlertRecord, OVERNIGHT_OPEN_SHARE_PCT, briefTone, toneRecordLine, closeBasisLabel, decisionStrip, friendlyEventText, overnightGap, type FeatureRow, type Lean } from '../../lib/todayDecision';
+import { ALERT_HISTORY, ALERT_RAISED_HISTORY, MOMENTUM_Z, liveAlertRecord, OVERNIGHT_OPEN_SHARE_PCT, briefTone, toneRecordLine, closeBasisLabel, comparisonCloses, decisionStrip, friendlyEventText, overnightGap, type FeatureRow, type Lean } from '../../lib/todayDecision';
 import { nikkeiLiveCurrent, useForecastTrackRecord, useJapanMarketComparison, useNikkeiLive } from '../../hooks/useJapanMarketComparison';
 import { marketHeadline } from '../../lib/marketWording';
 import { MarketPositionCard } from './MarketPositionCard';
@@ -50,7 +50,8 @@ function features(brief: MarketBrief): FeatureRow[] {
 // index research is rebuilt for several minutes and the brief carries no
 // numbers; the strip then shows these, labelled, instead of vanishing
 // (owner report 2026-10-02: the top of Today disappeared after releases).
-const LAST_INPUTS_KEY = 'argus.todayStrip.lastInputs.v1';
+// v2 (2026-12-06): closes are saved in yen; v1 could hold "anchor date = 100" values.
+const LAST_INPUTS_KEY = 'argus.todayStrip.lastInputs.v2';
 type StripInputs = { actual: ComparisonPoint[]; anchorDate?: string; features: FeatureRow[]; savedAt: string };
 function readLastInputs(): StripInputs | null {
   try {
@@ -62,7 +63,10 @@ function readLastInputs(): StripInputs | null {
 /** Conclusion, four numbers and the inputs with their direction, before the detailed explanation.
  * `toneCurrent`: the caller shows the latest edition and no rewrite failed since (default: no badge). */
 export function TodayDecisionStrip({ brief, criticalNews = [], featuredEvent, toneCurrent = false }: { brief: MarketBrief; criticalNews?: CriticalTodayNews[]; featuredEvent?: TodayEventPreview | null; toneCurrent?: boolean }) {
-  const current = brief.calculationSnapshots?.['5']?.comparison as { actual?: ComparisonPoint[]; anchorDate?: string } | undefined;
+  const snapshot = brief.calculationSnapshots?.['5']?.comparison as { actual?: ComparisonPoint[]; anchorDate?: string; unit?: string; actualAnchorPrice?: number } | undefined;
+  // Always yen: an "anchor date = 100" comparison is converted with its anchor close.
+  const closes = comparisonCloses(snapshot);
+  const current = closes ? { actual: closes, anchorDate: snapshot?.anchorDate } : undefined;
   const currentFeatures = features(brief);
   const fresh = Array.isArray(current?.actual) && current!.actual.length >= 21;
   React.useEffect(() => {
