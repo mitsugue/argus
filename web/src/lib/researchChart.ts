@@ -72,6 +72,15 @@ export function externalPoints(doc: FutureMapDoc | null, chart: ResearchChart) {
   return priced.filter(keep).sort((a, b) => a.at - b.at);
 }
 
+/** 動画の黄色の線の点は id が fm-line-y- で始まる。白い線とは別の線として結ぶ。 */
+export const isYellowLine = (id: string) => id.startsWith('fm-line-y-');
+export function externalLines<T extends { id: string }>(points: T[]) {
+  return [
+    { className: 'nr-external', points: points.filter(p => !isYellowLine(p.id)) },
+    { className: 'nr-external nr-external-yellow', points: points.filter(p => isYellowLine(p.id)) },
+  ].filter(l => l.points.length);
+}
+
 /** 欠けたEPSをまたいで線をつながない。 */
 export function perSegments(chart: ResearchChart, multiple: number) {
   const points = chart.points.map(p => ({ date: p.date, value: p.eps === null ? null : p.eps * multiple }));
