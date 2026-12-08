@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { useJapanMarketComparison } from '../../hooks/useJapanMarketComparison';
 import { useFutureMap, type FutureMapDoc } from '../../hooks/useFutureMap';
 import { MaterialReactionLine, NoAnalogLine } from './MaterialReactionLine';
-import { displayedChartValuation, researchViewport, zoomResearchViewport, dayNumber, externalPoints, externalPeriods, perSegments, validResearchChart,
+import { displayedChartValuation, researchViewport, zoomResearchViewport, dayNumber, externalPoints, externalLines, isYellowLine, externalPeriods, perSegments, validResearchChart,
   labelLayout, textBox, textWidth, type Box, type ResearchChart, type Segment } from '../../lib/researchChart';
 import './NikkeiResearchChart.css';
 
@@ -90,7 +90,7 @@ export function NikkeiResearchChartView({ chart, future, hasPriceScale=true }: {
     ...(layers.per ? segments.flatMap(l => l.segments.flatMap(s => polyline(s.map(p => ({ x: x(dayNumber(p.date)), y: y(p.value) }))))) : []),
     ...polyline(chart.points.map(p => ({ x: x(dayNumber(p.date)), y: y(p.close) }))),
     ...(layers.candidates ? chart.candidates.flatMap(c => [c.target, c.stop].map(v => line(x(dayNumber(c.start)), y(v), x(dayNumber(c.end)), y(v), true))) : []),
-    ...(layers.external ? polyline(external.map(p => ({ x: x(p.at), y: y(p.value) }))) : []),
+    ...(layers.external ? externalLines(external).flatMap(l => polyline(l.points.map(p => ({ x: x(p.at), y: y(p.value) })))) : []),
   ];
   const dot = (cx: number, cy: number, r: number): Box => ({ x1: cx - r, y1: cy - r, x2: cx + r, y2: cy + r });
   const marks: Box[] = [
@@ -226,7 +226,8 @@ export function NikkeiResearchChartView({ chart, future, hasPriceScale=true }: {
           <line className="nr-target" x1={x(dayNumber(c.start))} x2={x(dayNumber(c.end))} y1={y(c.target)} y2={y(c.target)} />
           <line className="nr-stop" x1={x(dayNumber(c.start))} x2={x(dayNumber(c.end))} y1={y(c.stop)} y2={y(c.stop)} />
         </g>)}
-        {layers.external && <path className="nr-external" d={external.map((p, i) => `${i ? 'L' : 'M'}${x(p.at)},${y(p.value)}`).join(' ')} />}
+        {layers.external && externalLines(external).map(l => <path key={l.className} className={l.className}
+          d={l.points.map((p, i) => `${i ? 'L' : 'M'}${x(p.at)},${y(p.value)}`).join(' ')} />)}
         {layers.external && external.map((p, i) => <g key={p.id} role="button" tabIndex={p.at >= window.start && p.at <= window.end ? 0 : -1}
           aria-label={`${i + 1} ${p.tag}、${md(p.start)}から${md(p.end)}、${yen(p.value)}円、${position(p.value)}`}
           aria-pressed={selectedPoint?.id === p.id} onClick={() => { if (!dragged.current) selectPoint(p); }} onKeyDown={event => {
@@ -235,7 +236,7 @@ export function NikkeiResearchChartView({ chart, future, hasPriceScale=true }: {
           {p.high > p.low && <rect className="nr-band" x={x(Math.max(dayNumber(p.start), dayNumber(chart.today)))}
             y={y(p.high)} width={Math.max(3, x(Math.min(dayNumber(p.end), dayNumber(chart.end))) - x(Math.max(dayNumber(p.start), dayNumber(chart.today))))} height={Math.max(2, y(p.low) - y(p.high))} />}
           <circle className="nr-point-hit" cx={x(p.at)} cy={y(p.value)} r={18} />
-          <circle className="nr-point" cx={x(p.at)} cy={y(p.value)} r={selectedPoint?.id === p.id ? 6 : 4}><title>{`${i + 1} ${p.tag} ${md(p.start)}〜${md(p.end)} ${yen(p.value)}円`}</title></circle>
+          <circle className={isYellowLine(p.id) ? 'nr-point nr-yellow' : 'nr-point'} cx={x(p.at)} cy={y(p.value)} r={selectedPoint?.id === p.id ? 6 : 4}><title>{`${i + 1} ${p.tag} ${md(p.start)}〜${md(p.end)} ${yen(p.value)}円`}</title></circle>
           {pointLabels.has(p.id) && <>{pointLabels.get(p.id)!.leader && <line className="nr-point-leader" x1={pointLabels.get(p.id)!.leader!.x1} y1={pointLabels.get(p.id)!.leader!.y1}
             x2={pointLabels.get(p.id)!.leader!.x2} y2={pointLabels.get(p.id)!.leader!.y2} />}
             <text className="nr-point-label" x={pointLabels.get(p.id)!.x} y={pointLabels.get(p.id)!.y} textAnchor="middle">{pointLabels.get(p.id)!.text}</text></>}
