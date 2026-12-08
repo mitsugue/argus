@@ -53,7 +53,7 @@ function documentSession(){
  assert.equal(invalid.api.hasOwnerSession(),false);assert.equal(invalid.api.hasSavedOwnerSession(),false);
  store.clear();flags.clear();mode='ok';standalone=false;const tab=documentSession();const beforeTab=calls.length;
  assert.equal(await tab.api.restoreOwnerSession(),false);assert.equal(calls.length,beforeTab);
- await tab.api.passwordLogin('fixture');assert(!store.has('argus.owner.session.v1'));
+ await tab.api.passwordLogin('fixture');assert(store.has('argus.owner.session.v1'),'a browser tab keeps its login in its own sessionStorage (2026-12-08)');
  assert(!JSON.stringify([...flags.values()]).includes(bearer),'no bearer in durable JS storage');
  console.log('PASS missing/blocked sessionStorage, scoped cookie restore, single flight, original expiry, no market read, ordinary return zero requests, offline logout and browser isolation');
 })().catch(error=>{console.error(error);process.exitCode=1;});

@@ -38,10 +38,15 @@ const load = () => {
   stored.clear(); api = load();
   assert.equal(await api.restoreOwnerSession(), false);
   assert.equal(api.ownerLockReason(), 'restore_nothing_saved');
-  // A browser tab never keeps the login: named as such.
+  // A new browser tab has nothing saved (2026-12-08: a tab keeps its own login).
   stored.clear(); standalone = false; api = load();
   assert.equal(await api.restoreOwnerSession(), false);
+  assert.equal(api.ownerLockReason(), 'restore_nothing_saved');
+  // An automated browser never keeps the login: named as such.
+  stored.clear(); global.navigator.webdriver = true; api = load();
+  assert.equal(await api.restoreOwnerSession(), false);
   assert.equal(api.ownerLockReason(), 'restore_browser_tab');
+  delete global.navigator.webdriver;
   // The server rejects a kept login.
   stored.clear(); standalone = true; api = load(); api.installOwnerTransport(); global.fetch = window.fetch;
   await api.passwordLogin('fixture-password'); assert.equal(api.ownerLockReason(), '');

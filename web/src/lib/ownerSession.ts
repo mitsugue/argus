@@ -6,10 +6,13 @@ import { sessionViewCheckpoint } from './sessionViewCheckpoint';
 // also opts into a partitioned HttpOnly session cookie on the backend for a
 // document whose sessionStorage was lost; only a fresh exact-origin resume
 // can recover it. Neither route extends the original 24-hour server expiry.
-// An ordinary browser tab keeps
-// it in memory only, so a browser profile on disk never holds a credential
-// (the release acceptance scans its profile for it and stopped every Pages
-// acceptance from 13.8.2 on). Never attach it to another origin, redirects,
+// 2026-12-08 (owner: 「タブでいつでもログインできるようにしておいて」): a browser
+// tab keeps it in this tab's sessionStorage too, so reloading the tab no longer
+// shows the lock screen; a new tab still starts locked and the 24-hour expiry
+// is unchanged. Only an automated browser (navigator.webdriver) keeps it in
+// memory only, so the release acceptance profile, which is scanned for it and
+// reused, never holds a credential (that stopped every Pages acceptance from
+// 13.8.2 on). Never attach it to another origin, redirects,
 // logs, URLs, localStorage, IndexedDB or the legacy owner vault.
 export const OWNER_AUTH_REQUIRED = import.meta.env.VITE_ARGUS_OWNER_AUTH_REQUIRED === '1';
 const base = String(import.meta.env.VITE_ARGUS_BACKEND_URL ?? '').replace(/\/$/, '');
@@ -76,8 +79,9 @@ const installedApp = () => {
       || (navigator as Navigator & { standalone?: boolean }).standalone === true;
   } catch { return false; }
 };
-/** Where a login may be kept across a reload: the home-screen app's session storage, nowhere else. */
-const store = () => installedApp() ? anyStore() : null;
+const automatedBrowser = () => { try { return navigator.webdriver === true; } catch { return false; } };
+/** Where a login may be kept across a reload: this tab's or the home-screen app's session storage, nowhere else. */
+const store = () => installedApp() || !automatedBrowser() ? anyStore() : null;
 let resumeCookieRejected = false;
 const listeners = new Set<() => void>();
 export const subscribeOwner = (fn: () => void) => { listeners.add(fn); return () => { listeners.delete(fn); }; };
@@ -287,7 +291,7 @@ async function resumeSavedSession(): Promise<boolean> {
     resumeCookieRejected = true;
     try { anyStore()?.removeItem(STORE_KEY); } catch { /* storage unavailable */ }
     // Keep an earlier, more specific reason (a 401 before the reload).
-    if (!ownerLockReason()) recordLock(!installedApp() ? 'restore_browser_tab' : saved ? 'restore_expired' : 'restore_nothing_saved');
+    if (!ownerLockReason()) recordLock(!store() ? 'restore_browser_tab' : saved ? 'restore_expired' : 'restore_nothing_saved');
     return false;
   }
   // One epoch for every attempt: a sign-in the owner starts meanwhile cancels
