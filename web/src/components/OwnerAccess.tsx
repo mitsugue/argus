@@ -3,7 +3,7 @@ import React, { useState, useEffect, useSyncExternalStore } from 'react';
 import { createPortal } from 'react-dom';
 import { OWNER_AUTH_REQUIRED, subscribeOwner, hasOwnerSession, passwordLogin,
   logoutOwner, revokeOwnerDevices, useOwnerPasskey, restoreOwnerSession, hasSavedOwnerSession,
-  ownerLockReason, ownerLoginFailure } from '../lib/ownerSession';
+  ownerLockReason, ownerLoginFailure, isInstalledApp, keepsTabLogin, setKeepTabLogin } from '../lib/ownerSession';
 import './OwnerAccess.css';
 
 /** The lock reason in owner wording, with the fixed code for a screenshot. */
@@ -15,7 +15,7 @@ export function lockNote(code: string): string {
     response_401: 'サーバーがログインを認めませんでした',
     session_check_401: '定期確認でサーバーがログインを認めませんでした',
     response_unverified: '応答の確認に失敗しました',
-    restore_browser_tab: 'ブラウザのタブではログインを保存しません(ホーム画面のアプリで開くと保たれます)',
+    restore_browser_tab: 'このブラウザではログインを保存していませんでした',
     restore_nothing_saved: 'この画面に保存されたログインが見つかりませんでした',
     restore_expired: '保存されたログインの期限が切れていました',
     restore_server_rejected: 'サーバーが保存されたログインを認めませんでした',
@@ -43,6 +43,7 @@ export function OwnerAccess({ children }: { children: React.ReactNode }) {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
   const [recovery, setRecovery] = useState(false);
+  const [keepTab, setKeepTab] = useState(keepsTabLogin);
   // A retained app session verifies its existing login before offering a new ceremony.
   const [restoring, setRestoring] = useState(OWNER_AUTH_REQUIRED);
   // Slow or unavailable verification does not discard a saved session or
@@ -120,6 +121,9 @@ export function OwnerAccess({ children }: { children: React.ReactNode }) {
       {!online && <p>オフラインです。保存データは残っています。接続後に本人確認をしてください。</p>}
       {keptLogin && !restoring && <button disabled={busy || !online}
         onClick={() => void run(retrySavedSession)}>接続を再確認</button>}
+      {!keptLogin && !isInstalledApp() && <label className="owner-access-screen__keep">
+        <input type="checkbox" checked={keepTab} onChange={(e) => { setKeepTab(e.target.checked); setKeepTabLogin(e.target.checked); }} />
+        このブラウザでログインを保つ(24時間)</label>}
       {!keptLogin && <>
         <button disabled={busy || !online} onClick={() => void run(() => useOwnerPasskey(false))}>パスキーで開く</button>
         {form}{status}</>}

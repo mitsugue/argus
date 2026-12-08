@@ -7,7 +7,8 @@ import { sessionViewCheckpoint } from './sessionViewCheckpoint';
 // document whose sessionStorage was lost; only a fresh exact-origin resume
 // can recover it. Neither route extends the original 24-hour server expiry.
 // An ordinary browser tab keeps
-// it in memory only, so a browser profile on disk never holds a credential
+// it in memory only (unless the owner ticks "keep" on that browser, see
+// KEEP_KEY below), so by default a browser profile on disk holds no credential
 // (the release acceptance scans its profile for it and stopped every Pages
 // acceptance from 13.8.2 on). Never attach it to another origin, redirects,
 // logs, URLs, localStorage, IndexedDB or the legacy owner vault.
@@ -76,8 +77,19 @@ const installedApp = () => {
       || (navigator as Navigator & { standalone?: boolean }).standalone === true;
   } catch { return false; }
 };
-/** Where a login may be kept across a reload: the home-screen app's session storage, nowhere else. */
-const store = () => installedApp() ? anyStore() : null;
+// 2026-12-08 owner request: a browser tab may keep the login too, only after the
+// owner ticks it on that browser (a flag, never a credential). The server's
+// 24-hour expiry is unchanged, and logout clears the saved login.
+const KEEP_KEY = 'argus.owner.keep.v1';
+export const isInstalledApp = () => installedApp();
+export const keepsTabLogin = () => { try { return localStorage.getItem(KEEP_KEY) === '1'; } catch { return false; } };
+export function setKeepTabLogin(keep: boolean) {
+  try { if (keep) localStorage.setItem(KEEP_KEY, '1'); else localStorage.removeItem(KEEP_KEY); } catch { /* storage unavailable */ }
+  if (!keep && !installedApp()) { try { anyStore()?.removeItem(STORE_KEY); } catch { /* storage unavailable */ } }
+}
+const keepsLogin = () => installedApp() || keepsTabLogin();
+/** Where a login may be kept across a reload: session storage of the home-screen app, or of a tab the owner chose. */
+const store = () => keepsLogin() ? anyStore() : null;
 let resumeCookieRejected = false;
 const listeners = new Set<() => void>();
 export const subscribeOwner = (fn: () => void) => { listeners.add(fn); return () => { listeners.delete(fn); }; };
@@ -136,7 +148,7 @@ function setSession(value: { token?: unknown; expiresAt?: unknown }) {
         ? 'saved' : 'readback_failed';
     } else {
       anyStore()?.removeItem(STORE_KEY);
-      document.documentElement.dataset.argusOwnerSessionStore = installedApp() ? 'unavailable' : 'browser_memory';
+      document.documentElement.dataset.argusOwnerSessionStore = keepsLogin() ? 'unavailable' : 'browser_memory';
     }
   } catch (error) {
     // Fixed storage diagnostics only; no token or raw exception is exposed.
@@ -255,7 +267,7 @@ function explicitlyLoggedOut() {
   try { return localStorage.getItem(LOGOUT_KEY) === '1'; } catch { return false; }
 }
 function mayResumeCookie() {
-  return installedApp() && !resumeCookieRejected && !explicitlyLoggedOut()
+  return keepsLogin() && !resumeCookieRejected && !explicitlyLoggedOut()
     && !/^(expired|logout|revoked|response_401|session_check_401|restore_expired|restore_server_rejected)(:|$)/.test(ownerLockReason());
 }
 // 2026-10-04 (owner: a pull-to-refresh still sometimes opened the lock
@@ -287,7 +299,7 @@ async function resumeSavedSession(): Promise<boolean> {
     resumeCookieRejected = true;
     try { anyStore()?.removeItem(STORE_KEY); } catch { /* storage unavailable */ }
     // Keep an earlier, more specific reason (a 401 before the reload).
-    if (!ownerLockReason()) recordLock(!installedApp() ? 'restore_browser_tab' : saved ? 'restore_expired' : 'restore_nothing_saved');
+    if (!ownerLockReason()) recordLock(!keepsLogin() ? 'restore_browser_tab' : saved ? 'restore_expired' : 'restore_nothing_saved');
     return false;
   }
   // One epoch for every attempt: a sign-in the owner starts meanwhile cancels
@@ -354,7 +366,7 @@ async function action(name: string, body: unknown = {}) {
   try {
     response = await fetch(base + prefix + name, {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
-      credentials: installedApp() && ['logout', 'revoke-all'].includes(name) ? 'include' : 'omit',
+      credentials: keepsLogin() && ['logout', 'revoke-all'].includes(name) ? 'include' : 'omit',
       body: JSON.stringify(body), cache: 'no-store', redirect: 'error',
       signal: AbortSignal.timeout(15_000),
     });
@@ -374,8 +386,8 @@ async function verifyAndSetSession(value: { token?: unknown; expiresAt?: unknown
   try {
     response = await fetch(base + prefix + 'session', {
       headers: { 'X-ARGUS-OWNER-SESSION': value.token, 'X-ARGUS-OWNER-NONCE': nonce,
-        ...(installedApp() ? { 'X-ARGUS-OWNER-RESUME': '1' } : {}) },
-      credentials: installedApp() ? 'include' : 'omit',
+        ...(keepsLogin() ? { 'X-ARGUS-OWNER-RESUME': '1' } : {}) },
+      credentials: keepsLogin() ? 'include' : 'omit',
       cache: 'no-store', redirect: 'error', signal: AbortSignal.timeout(10_000),
     });
   } catch (error) { throw connectionFailure('session', error); }
