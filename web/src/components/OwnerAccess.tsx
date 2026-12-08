@@ -15,7 +15,7 @@ export function lockNote(code: string): string {
     response_401: 'サーバーがログインを認めませんでした',
     session_check_401: '定期確認でサーバーがログインを認めませんでした',
     response_unverified: '応答の確認に失敗しました',
-    restore_browser_tab: 'ブラウザのタブではログインを保存しません(ホーム画面のアプリで開くと保たれます)',
+    restore_browser_tab: '自動の試験のブラウザではログインを保存しません',
     restore_nothing_saved: 'この画面に保存されたログインが見つかりませんでした',
     restore_expired: '保存されたログインの期限が切れていました',
     restore_server_rejected: 'サーバーが保存されたログインを認めませんでした',

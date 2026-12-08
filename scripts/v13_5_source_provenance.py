@@ -114,7 +114,7 @@ REVIEWED_EXTENSION_BLOBS = {
     'docs/operations/official-macro-material.md': 'fe1a36ec2fac6168851d76a14f5407575f371763',
     'web/scripts/official-macro-results.test.cjs': '2b17eeccf570ae468d8cf156f7f0c0a6d54a7ebf',
     # 通常復帰の本人確認と暗号化済み表示復元に限った正確な検査済み内容。
-    'web/scripts/owner-cookie-resume.test.cjs': 'd43855fa1004b468a28000acfb2c7b534c7b2240',
+    'web/scripts/owner-cookie-resume.test.cjs': 'ba8558f6d3ea5eb7fd413767f108e4f0da873d1c',
     'web/scripts/resume-extra-readers.test.cjs': '84d9eddf04cfac8f9acb3495332d91b9382e75f1',
     'web/scripts/resume-retained-news.test.cjs': 'dd70bb028a1d41641a1211c5928e05e1c9495857',
     'web/scripts/session-view-checkpoint.test.cjs': '035790a14c252bb3d0b17fc516df796365d7f68b',
@@ -261,10 +261,10 @@ REVIEWED_EXTENSION_BLOBS = {
     'docs/ops/owner-server-auth.md': '42e7837b0cf4e978ed1f13260e08ed1ebad8027b',
     'scripts/owner_auth_backup.py': 'ce700f026cecfddc611cb0a310782856c0aeeb37',
     'test_argus_owner_auth.py': '8d9e246a7820aa75810ba2aaee208549a9076b02',
-    'web/scripts/owner-session.test.cjs': 'b7f6d5ca51592c31e52de1ce47cd1c788fe016dd',
+    'web/scripts/owner-session.test.cjs': 'bd39910bdc84b9c1dac5c1b94819409a886db342',
     'web/src/components/OwnerAccess.css': '711268ba1b8478611e939f7cfecfd822c012ff44',
-    'web/src/components/OwnerAccess.tsx': 'af45043f960df5c2bf30d6fe697e3d54ce864ae9',
-    'web/src/lib/ownerSession.ts': '8e65bd45d01eb2478963dc7c74089ff15760ef44',
+    'web/src/components/OwnerAccess.tsx': '7e7d21730077f3204ba14db17dde1285712c623b',
+    'web/src/lib/ownerSession.ts': '7f0e547cebb19245e9a2d6be3b031c209aa15f16',
     'docs/MACRO_RESULT_RECEIPT_MIGRATION.md': '131e4784bd6be96daf0c9dda4b318735840cdcba',
     'test_argus_macro_receipt_boundary.py': '4fa5e23ee6392489497483a65ca90e1786b92d1d',
 

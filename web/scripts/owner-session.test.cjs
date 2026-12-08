@@ -94,15 +94,23 @@ const api=mod.exports; api.installOwnerTransport(); global.fetch=window.fetch;
   sessionStatus = 200;
   await api.passwordLogin('fixture-password'); assert.equal(stored.has('argus.owner.session.v1'), true);
   await api.logoutOwner(); assert.equal(stored.has('argus.owner.session.v1'), false, 'logout clears the saved login');
-  // An ordinary browser tab never writes the credential to storage (its profile is on disk).
+  // 2026-12-08: a browser tab keeps the login in its own sessionStorage, so a reload resumes it.
   standalone = false;
   await api.passwordLogin('fixture-password'); assert.equal(api.hasOwnerSession(), true);
-  assert.equal(stored.has('argus.owner.session.v1'), false, 'a browser tab keeps the login in memory only');
+  assert.equal(stored.has('argus.owner.session.v1'), true, 'a browser tab keeps the login in its session storage');
+  const kept = stored.get('argus.owner.session.v1');
+  const reloaded = new Module(entry, module); reloaded.filename = entry; reloaded.paths = module.paths; reloaded._compile(code, entry);
+  assert.equal(await reloaded.exports.restoreOwnerSession(), true, 'a reloaded browser tab resumes its login');
+  reloaded.exports.clearOwnerSession(); stored.set('argus.owner.session.v1', kept);
+  // An automated browser (the release acceptance) never writes the credential to storage (its profile is scanned and reused).
+  browserNavigator.webdriver = true;
+  await api.logoutOwner(); await api.passwordLogin('fixture-password'); assert.equal(api.hasOwnerSession(), true);
+  assert.equal(stored.has('argus.owner.session.v1'), false, 'an automated browser keeps the login in memory only');
   stored.set('argus.owner.session.v1', JSON.stringify(saved));
   const tab = new Module(entry, module); tab.filename = entry; tab.paths = module.paths; tab._compile(code, entry);
-  assert.equal(await tab.exports.restoreOwnerSession(), false, 'a browser tab does not resume from storage');
+  assert.equal(await tab.exports.restoreOwnerSession(), false, 'an automated browser does not resume from storage');
   assert.equal(stored.has('argus.owner.session.v1'), false);
-  await api.logoutOwner(); standalone = true;
+  await api.logoutOwner(); standalone = true; delete browserNavigator.webdriver;
   browserNavigator.onLine = false;
   await assert.rejects(api.passwordLogin('fixture-password'), /authentication_cancelled/);
   assert.equal(api.hasOwnerSession(), false);
