@@ -305,28 +305,71 @@ def parse_gdp(raw: Any, event: Dict[str, Any], now_iso: str) -> Dict[str, Any]:
             "sourceUrl": _SOURCE_URL["GDP"], "limitationsJa": [_RECEIPT_LIMITATION]}
 
 
+def _fomc_decision_day(event: Dict[str, Any]) -> Optional[str]:
+    """The decision day in Washington (the statement time), else the listed date."""
+    raw = (event or {}).get("eventTimeUtc")
+    if raw:
+        try:
+            from zoneinfo import ZoneInfo
+            moment = datetime.fromisoformat(str(raw).replace("Z", "+00:00"))
+            if moment.tzinfo is not None:
+                return moment.astimezone(ZoneInfo("America/New_York")).date().isoformat()
+        except (ValueError, TypeError):
+            pass
+    listed = str((event or {}).get("eventDate") or "")[:10]
+    try:
+        return date.fromisoformat(listed).isoformat()
+    except ValueError:
+        return None
+
+
 def parse_fomc(raw_upper: Any, raw_lower: Any, event: Dict[str, Any], now_iso: str) -> Dict[str, Any]:
-    """Decision from the fed-funds TARGET RANGE (FRED DFEDTARU/DFEDTARL). We compare
-    the latest range to the most recent DIFFERENT prior range — a clean data signal,
-    no statement parsing. SEP/dot-plot is NOT fabricated when unavailable."""
+    """Decision from the fed-funds TARGET RANGE (FRED DFEDTARU/DFEDTARL), no
+    statement parsing. SEP/dot-plot is NOT fabricated when unavailable.
+
+    2026-12-10: the 12/9 hike (3.75-4.00 -> 4.00-4.25) was recorded as a HOLD.
+    The result was read two minutes after the statement, when the newest daily
+    value was still the old range, and the newest value was compared with the
+    day before it. A new range takes effect the day AFTER the decision, so with
+    a known decision day the range in effect on that day is compared with the
+    first range after it; until FRED publishes that day no decision is made
+    (partial, retried) instead of reading the old range as a hold."""
     up = _fred_rows(raw_upper)
     lo = _fred_rows(raw_lower)
     if len(up) < 2 or not lo:
         return _empty("partial", ["FOMCの目標レンジ系列が不足（決定は捏造しない）"], "FRED/Fed")
-    u_now, l_now = _num(up[0].get("value")), _num(lo[0].get("value"))
-    # DFEDTAR* is a DAILY series that only changes on a decision day. Compare the
-    # latest value to the IMMEDIATELY PRECEDING day: equal → hold (the common case),
-    # different → the rate moved that day. Scanning for the "most recent different"
-    # value across the whole window would wrongly read a hold as the LAST change.
-    u_prev = _num(up[1].get("value"))
+    decision_day = _fomc_decision_day(event)
+    effective = None
+    if decision_day:
+        before = next((row for row in up if str(row.get("date")) <= decision_day), None)
+        after = next((row for row in reversed(up) if str(row.get("date")) > decision_day), None)
+        if before is None:
+            return _empty("partial", ["FOMC前の目標レンジが系列にない（決定は捏造しない）"], "FRED/Fed")
+        if after is None:
+            return _empty("partial", ["FOMC後の目標レンジがまだ公表されていない（決定は捏造しない）"], "FRED/Fed")
+        effective = str(after.get("date"))
+        u_now, u_prev = _num(after.get("value")), _num(before.get("value"))
+        low_row = next((row for row in lo if str(row.get("date")) == effective), None)
+        l_now = _num(low_row.get("value")) if low_row else None
+        if l_now is None:
+            return _empty("partial", ["FOMC後の目標レンジの下限がまだ公表されていない（決定は捏造しない）"], "FRED/Fed")
+        reference = effective
+    else:
+        # No decision day: the latest daily value against the day before it.
+        u_now, l_now = _num(up[0].get("value")), _num(lo[0].get("value"))
+        u_prev = _num(up[1].get("value"))
+        reference = up[0].get("date")
     decision = "unknown"
     if u_now is not None and u_prev is not None:
         decision = "hike" if u_now > u_prev else ("cut" if u_now < u_prev else "hold")
     dj = {"hike": "利上げ", "cut": "利下げ", "hold": "据え置き", "unknown": "不明"}[decision]
     head = f"FOMC 政策金利 {dj}（目標レンジ {l_now:.2f}〜{u_now:.2f}%）"
+    metrics = {"decision": decision, "targetRangeLower": l_now,
+               "targetRangeUpper": u_now, "referenceDate": reference}
+    if decision_day:
+        metrics.update(decisionDate=decision_day, previousTargetRangeUpper=u_prev)
     return {"available": True, "status": "live", "source": "FRED/Fed", **series_receipt({"upper": raw_upper, "lower": raw_lower}, now_iso),
-            "headline": head, "metrics": {"decision": decision, "targetRangeLower": l_now,
-            "targetRangeUpper": u_now, "referenceDate": up[0].get("date")},
+            "headline": head, "metrics": metrics,
             "sourceUrl": _SOURCE_URL["FOMC"],
             "limitationsJa": [_RECEIPT_LIMITATION, "ドットプロット/SEPは本アダプタでは未取得（捏造しない）"]}
 

@@ -19,9 +19,15 @@ BLS = {'Results': {'series': [
                 'JTS000000000000000JOL', 'CES0000000001', 'LNS14000000']]}}
 FRED = {'observations': [{'date': '2026-06-01', 'value': '2.8'},
                          {'date': '2026-05-01', 'value': '2.7'}]}
+# 2026-12-10: an FOMC decision is read against its own meeting day (the range
+# in effect on that day versus the first range after it), so its fixture has
+# the day after the meeting and its meeting day is not moved below.
+FOMC_FRED = {'observations': [{'date': '2026-07-16', 'value': '5.50'},
+                              {'date': '2026-07-15', 'value': '5.25'},
+                              {'date': '2026-07-14', 'value': '5.25'}]}
 CASES = [(results.parse_cpi, [BLS]), (results.parse_ppi, [BLS]),
          (results.parse_jolts, [BLS]), (results.parse_pce, [FRED, FRED]),
-         (results.parse_gdp, [FRED]), (results.parse_fomc, [FRED, FRED])]
+         (results.parse_gdp, [FRED]), (results.parse_fomc, [FOMC_FRED, FOMC_FRED])]
 
 @pytest.mark.parametrize('parser,raws', CASES)
 def test_success_uses_receipt_not_schedule_reference_date_or_publication(parser, raws):
@@ -35,7 +41,8 @@ def test_success_uses_receipt_not_schedule_reference_date_or_publication(parser,
     assert results._RECEIPT_LIMITATION in actual['limitationsJa']
     assert len(actual['sourceResponseSha256']) == 64
     assert raws == before
-    late = parser(*raws, {**EVENT, 'eventTimeUtc': '2030-01-01T00:00:00Z'}, LATER)
+    moved = EVENT if parser is results.parse_fomc else {**EVENT, 'eventTimeUtc': '2030-01-01T00:00:00Z'}
+    late = parser(*raws, moved, LATER)
     assert late['metrics'] == actual['metrics']
     assert late['receivedAt'] == LATER and late['releasedAt'] is None
     assert store.actual_revision_id(late) == store.actual_revision_id(actual)
@@ -62,7 +69,7 @@ def test_dispatch_samples_receipt_after_all_provider_responses(code, monkeypatch
         return deepcopy(BLS), 200
     def fred(*args, **kwargs):
         observed.append('FRED')
-        return deepcopy(FRED)
+        return deepcopy(FOMC_FRED if code == 'FOMC' else FRED)
     class Response:
         status_code = 200
         def json(self):

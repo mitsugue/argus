@@ -226,3 +226,50 @@ def test_failed_migration_write_retains_legacy_and_does_not_claim_durability(mon
     assert legacy.read_bytes() == original
     assert scanner._MACRO_ANALYSIS[saved['eventId']]['releaseReaction']['latestWindow'] == '+8h'
     assert scanner._MACRO_ANALYSIS_STATE['localPersistence']['status'] == 'failed'
+
+
+def test_fomc_hold_read_before_the_new_range_is_rechecked_into_the_hike(monkeypatch, tmp_path):
+    # 2026-12-10: the 12/9 hike was stored as a hold read two minutes after the
+    # statement. Such a result (no decisionDate) is read again; a recheck that
+    # finds nothing new keeps it, and the corrected result is a new revision.
+    import scanner
+    import argus_macro_results as results
+    t0, t1, t2 = "2026-12-09T19:02:13Z", "2026-12-10T01:30:00Z", "2026-12-10T08:00:00Z"
+    event = {"eventId": "us-fomc-2026-12-09", "eventCode": "FOMC", "phase": "post_result",
+             "eventDate": "2026-12-09", "eventTimeUtc": "2026-12-09T19:00:00Z"}
+    def fred(rows):
+        return {"observations": [{"date": d, "value": str(v)} for d, v in rows]}
+    stale_up = fred([("2026-12-09", 4.00), ("2026-12-08", 4.00)])
+    stale_lo = fred([("2026-12-09", 3.75), ("2026-12-08", 3.75)])
+    legacy = results.parse_fomc(stale_up, stale_lo, {"eventCode": "FOMC"}, t0)
+    assert legacy["metrics"]["decision"] == "hold"            # the old reading
+    old = store.merge_record(None, {**event, "updatedAt": t0, "actual": legacy}, now_iso=t0)
+    old["lastResultAttemptAt"] = t0
+    now = {"value": t1}
+    monkeypatch.setattr(scanner, "_MACRO_ANALYSIS", {old["eventId"]: deepcopy(old)})
+    monkeypatch.setattr(scanner, "_macro_analysis_restore_once", lambda: None)
+    monkeypatch.setattr(scanner, "_MACRO_ANALYSIS_FILE", str(tmp_path / "macro.json"))
+    monkeypatch.setattr(scanner, "_ai_now_iso", lambda: now["value"])
+    monkeypatch.setattr(scanner, "_macro_important_events", lambda limit: [event])
+    published = {"up": stale_up, "lo": stale_lo}
+    monkeypatch.setattr(scanner, "_fred_raw", lambda sid, limit=16: deepcopy(
+        published["up"] if sid == "DFEDTARU" else published["lo"]))
+    # Not yet published: checked, nothing replaced.
+    assert scanner._refresh_macro_results()["resultsFetched"] == 0
+    assert scanner._MACRO_ANALYSIS[old["eventId"]]["lastResultAttemptAt"] == t1   # it was read again
+    kept = scanner._MACRO_ANALYSIS[old["eventId"]]["actual"]
+    assert kept["available"] and kept["metrics"]["decision"] == "hold" and kept["status"] == "live"
+    # Published (6 hours later): the hike replaces it and the hold stays in the history.
+    published.update(up=fred([("2026-12-10", 4.25), ("2026-12-09", 4.00)]),
+                     lo=fred([("2026-12-10", 4.00), ("2026-12-09", 3.75)]))
+    now["value"] = t2
+    assert scanner._refresh_macro_results()["resultsFetched"] == 1
+    saved = scanner._MACRO_ANALYSIS[old["eventId"]]
+    assert saved["actual"]["metrics"]["decision"] == "hike"
+    assert "利上げ（目標レンジ 4.00〜4.25%）" in saved["actual"]["headline"]
+    assert len(saved["resultRevisions"]) == 2
+    # The corrected result is not read again.
+    now["value"] = "2026-12-10T20:00:00Z"
+    published["up"] = None
+    scanner._refresh_macro_results()
+    assert scanner._MACRO_ANALYSIS[old["eventId"]]["actual"]["metrics"]["decision"] == "hike"
