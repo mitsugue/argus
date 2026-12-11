@@ -115,6 +115,33 @@ def test_fomc_hike_on_decision_day():
     assert r["metrics"]["decision"] == "hike" and "利上げ" in r["headline"]
 
 
+def test_fomc_hike_read_before_the_new_range_is_published_is_not_a_hold():
+    # REGRESSION 2026-12-10: the 12/9 hike was read 2 minutes after the statement,
+    # when the newest daily value was still the old range, and recorded as a hold.
+    event = {"eventCode": "FOMC", "eventDate": "2026-12-09", "eventTimeUtc": "2026-12-09T19:00:00Z"}
+    up = _fred([("2026-12-09", 4.00), ("2026-12-08", 4.00), ("2026-12-07", 4.00)])
+    lo = _fred([("2026-12-09", 3.75), ("2026-12-08", 3.75)])
+    r = MR.parse_fomc(up, lo, event, NOW)
+    assert r["available"] is False and r["status"] == "partial"
+    assert "公表されていない" in r["limitationsJa"][0]
+    # The next day FRED publishes the new range: a hike, and it stays a hike later.
+    up = _fred([("2026-12-11", 4.25), ("2026-12-10", 4.25), ("2026-12-09", 4.00), ("2026-12-08", 4.00)])
+    lo = _fred([("2026-12-11", 4.00), ("2026-12-10", 4.00), ("2026-12-09", 3.75)])
+    r = MR.parse_fomc(up, lo, event, NOW)
+    assert r["available"] and r["metrics"]["decision"] == "hike"
+    assert r["metrics"]["targetRangeLower"] == 4.00 and r["metrics"]["targetRangeUpper"] == 4.25
+    assert r["metrics"]["decisionDate"] == "2026-12-09" and r["metrics"]["referenceDate"] == "2026-12-10"
+    assert "利上げ" in r["headline"] and "4.00〜4.25%" in r["headline"]
+
+
+def test_fomc_hold_needs_the_day_after_the_decision():
+    event = {"eventCode": "FOMC", "eventDate": "2026-10-28", "eventTimeUtc": "2026-10-28T18:00:00Z"}
+    up = _fred([("2026-10-30", 4.00), ("2026-10-29", 4.00), ("2026-10-28", 4.00), ("2026-10-27", 4.00)])
+    lo = _fred([("2026-10-30", 3.75), ("2026-10-29", 3.75), ("2026-10-28", 3.75)])
+    r = MR.parse_fomc(up, lo, event, NOW)
+    assert r["metrics"]["decision"] == "hold" and r["metrics"]["referenceDate"] == "2026-10-29"
+
+
 def test_fomc_partial_when_series_missing():
     r = MR.parse_fomc({"observations": []}, {"observations": []}, {"eventCode": "FOMC"}, NOW)
     assert r["available"] is False and r["status"] == "partial"

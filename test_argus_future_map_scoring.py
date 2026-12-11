@@ -173,3 +173,17 @@ def test_new_future_versions_are_copied_before_old_eps_backfill_with_same_budget
     assert result['written']==backup.MAX_WRITES_PER_SYNC==40
     assert result['pending']==21
     assert remote.get(backup.PREFIX+'/future_versions/'+version['recordId']+'.json')[0] is not None
+
+
+def test_one_unscorable_row_does_not_stop_the_others():
+    # 2026-12-10: a row from 11/29 to 2027-12-31 (longer than a year) raised and
+    # stopped scoring for every row; the card showed 更新失敗・前回分.
+    long_row = {**ROW, "id": "fm-2026-56", "start": "2026-11-29", "end": "2027-12-31", "level": None, "tag": "注意"}
+    bad_level = {**ROW, "id": "bad-level", "level": {"low": 120, "high": 100}}
+    far = {**ROW, "id": "far", "start": "2100-10-01", "end": "2100-10-09"}
+    for row, reason in ((long_row, "forecast_period_invalid"), (bad_level, "forecast_level_invalid"), (far, None)):
+        out = scoring.score(scoring.registration(row, received_at=AT), prices(), now_iso=END)
+        assert out["status"] == "NOT_SCORABLE" and out["result"] is None
+        assert reason is None or out["reason"] == reason
+    good = scoring.score(scoring.registration(ROW, received_at=AT), prices(), now_iso=END)
+    assert good["status"] == "SCORED"

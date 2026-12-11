@@ -15737,7 +15737,11 @@ def _refresh_macro_results():
         checked += 1
         if (rec.get("actual") or {}).get("available"):
             # Recheck CPI revisions within the existing event window; bound provider IO.
-            if str(ev.get("eventCode") or "").upper() != "CPI":
+            # 2026-12-10: also an FOMC result read before the new target range was
+            # published (no decisionDate), which recorded the 12/9 hike as a hold.
+            _rechecked = str(ev.get("eventCode") or "").upper()
+            if not (_rechecked == "CPI" or (_rechecked == "FOMC" and
+                    "decisionDate" not in ((rec.get("actual") or {}).get("metrics") or {}))):
                 continue
             last = argus_macro_event_store._instant(rec.get("lastResultAttemptAt"))
             if argus_macro_event_store._instant(now_iso) - last < 21600:
@@ -15766,7 +15770,8 @@ def _refresh_macro_results():
                     rec.get("eventTimeUtc"), record_now, actual_available=True,
                     event_date=rec.get("eventDate"))
             updated += 1
-        else:
+        elif not (rec.get("actual") or {}).get("available"):
+            # A recheck that finds nothing new keeps the result already received.
             rec.setdefault("actual", {}).update(limitationsJa=actual.get("limitationsJa", []),
                                                 status=actual.get("status"))
         rec["updatedAt"] = record_now

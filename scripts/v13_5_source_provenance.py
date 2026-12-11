@@ -266,7 +266,7 @@ REVIEWED_EXTENSION_BLOBS = {
     'web/src/components/OwnerAccess.tsx': '7e7d21730077f3204ba14db17dde1285712c623b',
     'web/src/lib/ownerSession.ts': '7f0e547cebb19245e9a2d6be3b031c209aa15f16',
     'docs/MACRO_RESULT_RECEIPT_MIGRATION.md': '131e4784bd6be96daf0c9dda4b318735840cdcba',
-    'test_argus_macro_receipt_boundary.py': '4fa5e23ee6392489497483a65ca90e1786b92d1d',
+    'test_argus_macro_receipt_boundary.py': 'cc215726c28c6a95e17a18797d11cbe0c7c7b414',
 
     # Exact regression for releasing decoded checkpoints after final verification.
     "test_argus_checkpoint_reference_lifetime.py": "16b316acbfaff5ba9265f38251888a9b331a3a70",
@@ -474,7 +474,7 @@ REVIEWED_EXTENSION_BLOBS = {
     'argus_ai_usage_receipt.py': '272e2a780d26a65917210df416e6546eb1c441dc',
     'argus_ai_usage_store.py': 'bc0ccd94eeb2b601da72ecb4a847c8ba3bbf07e1',
     'argus_macro_event_store.py': 'bf314de6ca6400cb3675b99e72a97e5c3ce6268e',
-    'argus_macro_results.py': '144830077d292902578f32b983e54aca4bd250e5',
+    'argus_macro_results.py': '2f966a0fa596002401a33853934a7584d2167bb3',
     'test_argus_cpi_display_rounding.py': '1615a9459bf8763a1bba6978b46c8f895271a1db',
     'docs/V13_6_ANALYSIS_ACCEPTANCE.md': '1eec780bbdf73a3120cf2cf3ba7c0df16f68f4d9',
     'docs/V13_6_COMPUTE_CONTRACT.md': '4ad0e52d419c261b24be8775d9c635bd310e9417',
@@ -488,8 +488,8 @@ REVIEWED_EXTENSION_BLOBS = {
     'ops/calendar/jp_index_sq_2026.json': 'd55cbf1e1362d4d86b21fe413cc2de35b035bd62',
     'test_argus_ai_usage_receipt.py': '00d50f40807d5eea8e149115e1664272b4e4408a',
     'test_argus_ai_usage_store.py': '03dce630d6b901cc3e4277c78a7a241b2fac724a',
-    'test_argus_macro_result_revisions.py': '6b073b4822de5ba05d77133e171d28082ff54cf1',
-    'test_argus_macro_results.py': '36001f5c58b9f9b21f50fa08a935a7e1bd763fe7',
+    'test_argus_macro_result_revisions.py': 'd5eca340bfba711af133de50acf950525be849d9',
+    'test_argus_macro_results.py': 'af14053e8eeb4fb3962f1a5cd1cfdd620f61f975',
     'test_argus_unified_brief.py': '83167a69eef2a9c7feaf8a99735c66f0a8be1c23',
     'test_jp_market_analogs.py': 'eebf74ab91de195eaed4587dd4f08bf384f17b30',
     'test_jp_market_comparison_runtime.py': '5661ce8d69b9c630b7685ac98c92d4ca6b369b24',

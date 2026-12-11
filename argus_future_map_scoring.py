@@ -105,7 +105,13 @@ def score(record, price_rows, *, now_iso):
            "status": "WAITING_WINDOW", "result": None, "scoredAt": now_iso,
            "method": "LEVEL_TOUCH" if row.get("level") is not None else "DIRECTION_MOVE",
            "probability": None, "actionAuthority": False, "turningPointValidated": False}
-    sessions = window(row)
+    try:
+        sessions = window(row)
+    except ValueError as exc:
+        # 2026-12-10: one row (11/29〜2027-12-31, longer than a year) raised here
+        # and stopped scoring for every row (the card showed 更新失敗・前回分).
+        # Such a row is not scored; the others still are.
+        return {**out, "status": "NOT_SCORABLE", "reason": str(exc)}
     if not sessions:
         return {**out, "status": "NO_TRADING_SESSIONS"}
     out.update(windowStart=sessions[0], windowEnd=sessions[-1], expectedSessions=len(sessions))
@@ -132,7 +138,7 @@ def score(record, price_rows, *, now_iso):
     if level is not None:
         low, high = _price(level.get("low")), _price(level.get("high"))
         if low is None or high is None or low > high:
-            raise ValueError("forecast_level_invalid")
+            return {**out, "status": "NOT_SCORABLE", "reason": "forecast_level_invalid"}
         reached = any(bar["high"] >= low * .99 and bar["low"] <= high * 1.01 for bar in used)
     else:
         reached = any(bar["high"] >= baseline["close"] * 1.03 for bar in used) if direction > 0 else \
