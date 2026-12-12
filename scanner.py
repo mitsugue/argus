@@ -15540,13 +15540,19 @@ def _bls_fetch(series_ids, years_back=2):
     return jp_market_macro_http_receipt.FetchResult(raw, 200, evidence)
 
 
-def _fred_raw(series_id, limit=16):
-    """Raw FRED observations dict for a series (admin/cron path). None on failure/no-key."""
+def _fred_raw(series_id, limit=16, start=None, end=None):
+    """Raw FRED observations dict for a series (admin/cron path). None on failure/no-key.
+    start/end (YYYY-MM-DD) bound the observation dates, for an older event."""
     if not _FRED_API_KEY:
         return None
     try:
-        r = requests.get(_FRED_BASE, params={"series_id": series_id, "api_key": _FRED_API_KEY,
-                         "file_type": "json", "sort_order": "desc", "limit": limit}, timeout=8)
+        params = {"series_id": series_id, "api_key": _FRED_API_KEY,
+                  "file_type": "json", "sort_order": "desc", "limit": limit}
+        if start:
+            params["observation_start"] = start
+        if end:
+            params["observation_end"] = end
+        r = requests.get(_FRED_BASE, params=params, timeout=8)
         if r.status_code != 200:
             return None
         return r.json()
@@ -15598,7 +15604,15 @@ def _macro_result_fetch(event):
                 return MR._empty("source_unreachable", ["FRED未取得"], "FRED/BEA")
             return MR.parse_gdp(g, event, _ai_now_iso())
         if code == "FOMC":
-            up, lo = _fred_raw("DFEDTARU"), _fred_raw("DFEDTARL")
+            # 2026-12-12: the dates around the decision day, so an older meeting
+            # (9/16, past the latest 16 days) is read from its own days.
+            day = MR._fomc_decision_day(event)
+            span = {}
+            if day:
+                d0 = datetime.fromisoformat(day)
+                span = {"limit": 32, "start": (d0 - timedelta(days=10)).date().isoformat(),
+                        "end": (d0 + timedelta(days=10)).date().isoformat()}
+            up, lo = _fred_raw("DFEDTARU", **span), _fred_raw("DFEDTARL", **span)
             if up is None and lo is None:
                 return MR._empty("source_unreachable", ["FRED未取得"], "FRED/Fed")
             return MR.parse_fomc(up or {}, lo or {}, event, _ai_now_iso())
@@ -15706,13 +15720,33 @@ def _next_fomc_after(date_iso):
         return None
 
 
+def _macro_fomc_results_without_decision_day(skip):
+    """2026-12-12: an FOMC result read before FRED published the new target range
+    has no decisionDate. Once the meeting is past the -2..7 day event window it was
+    never read again, so the 9/16 hike stayed a hold. Such stored results are read
+    again (same 6-hour spacing) until the decision day is read; nothing else."""
+    out = []
+    for eid, rec in list(_MACRO_ANALYSIS.items()):
+        actual = (rec or {}).get("actual") or {}
+        if (eid in skip or str(rec.get("eventCode") or "").upper() != "FOMC"
+                or not actual.get("available") or not rec.get("eventTimeUtc")
+                or "decisionDate" in (actual.get("metrics") or {})):
+            continue
+        out.append({"eventId": eid, "eventCode": "FOMC", "eventTimeUtc": rec.get("eventTimeUtc"),
+                    "eventDate": rec.get("eventDate")})
+    return out
+
+
 def _refresh_macro_results():
     """Admin/cron: fetch official results for events past their release time."""
     from copy import deepcopy
     _macro_analysis_restore_once()
     now_iso = _ai_now_iso()
     checked = updated = 0
-    for ev in _macro_important_events(10):
+    events = _macro_important_events(10)
+    events += _macro_fomc_results_without_decision_day(
+        {str(e.get("eventId") or e.get("eventCode") or "") for e in events})
+    for ev in events:
         eid = str(ev.get("eventId") or ev.get("eventCode") or "")
         rec = deepcopy(_MACRO_ANALYSIS.get(eid)) or argus_macro_event_analysis.new_record(
             {**ev, "id": eid}, now_iso=now_iso)
