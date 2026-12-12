@@ -488,7 +488,7 @@ REVIEWED_EXTENSION_BLOBS = {
     'ops/calendar/jp_index_sq_2026.json': 'd55cbf1e1362d4d86b21fe413cc2de35b035bd62',
     'test_argus_ai_usage_receipt.py': '00d50f40807d5eea8e149115e1664272b4e4408a',
     'test_argus_ai_usage_store.py': '03dce630d6b901cc3e4277c78a7a241b2fac724a',
-    'test_argus_macro_result_revisions.py': 'd5eca340bfba711af133de50acf950525be849d9',
+    'test_argus_macro_result_revisions.py': '4fcde191aed5e76614c47604d193f916b4467dd8',
     'test_argus_macro_results.py': 'af14053e8eeb4fb3962f1a5cd1cfdd620f61f975',
     'test_argus_unified_brief.py': '83167a69eef2a9c7feaf8a99735c66f0a8be1c23',
     'test_jp_market_analogs.py': 'eebf74ab91de195eaed4587dd4f08bf384f17b30',
