@@ -252,7 +252,7 @@ def test_fomc_hold_read_before_the_new_range_is_rechecked_into_the_hike(monkeypa
     monkeypatch.setattr(scanner, "_ai_now_iso", lambda: now["value"])
     monkeypatch.setattr(scanner, "_macro_important_events", lambda limit: [event])
     published = {"up": stale_up, "lo": stale_lo}
-    monkeypatch.setattr(scanner, "_fred_raw", lambda sid, limit=16: deepcopy(
+    monkeypatch.setattr(scanner, "_fred_raw", lambda sid, **window: deepcopy(
         published["up"] if sid == "DFEDTARU" else published["lo"]))
     # Not yet published: checked, nothing replaced.
     assert scanner._refresh_macro_results()["resultsFetched"] == 0
@@ -273,3 +273,59 @@ def test_fomc_hold_read_before_the_new_range_is_rechecked_into_the_hike(monkeypa
     published["up"] = None
     scanner._refresh_macro_results()
     assert scanner._MACRO_ANALYSIS[old["eventId"]]["actual"]["metrics"]["decision"] == "hike"
+
+
+def test_an_older_fomc_hold_without_its_decision_day_is_read_again_from_its_own_days(monkeypatch, tmp_path):
+    # 2026-12-12: the 9/16 hike (3.50-3.75 -> 3.75-4.00) was stored as a hold and,
+    # past the event window, was never read again. It is read from the days
+    # around 9/16 and becomes a hike; a correct hold gains its decision day; a
+    # result that already has one is left alone.
+    import scanner
+    import argus_macro_results as results
+    t0, t1 = "2026-09-16T18:02:00Z", "2026-12-12T12:00:00Z"
+    def fred(rows):
+        return {"observations": [{"date": d, "value": str(v)} for d, v in rows]}
+    def record(day, hour, up, lo, now):
+        event = {"eventId": f"us-fomc-{day}", "eventCode": "FOMC", "phase": "post_result",
+                 "eventDate": day, "eventTimeUtc": f"{day}T{hour}:00:00Z"}
+        actual = results.parse_fomc(fred(up), fred(lo), {"eventCode": "FOMC"}, now)
+        rec = store.merge_record(None, {**event, "updatedAt": now, "actual": actual}, now_iso=now)
+        rec["lastResultAttemptAt"] = now
+        return rec
+    sept = record("2026-09-16", "18", [("2026-09-16", 3.75), ("2026-09-15", 3.75)],
+                  [("2026-09-16", 3.50), ("2026-09-15", 3.50)], t0)
+    octo = record("2026-10-28", "18", [("2026-10-28", 4.00), ("2026-10-27", 4.00)],
+                  [("2026-10-28", 3.75), ("2026-10-27", 3.75)], "2026-10-28T18:02:00Z")
+    assert sept["actual"]["metrics"]["decision"] == "hold"
+    dec = store.merge_record(None, {"eventId": "us-fomc-2026-12-09", "eventCode": "FOMC",
+        "eventDate": "2026-12-09", "eventTimeUtc": "2026-12-09T19:00:00Z", "updatedAt": t0,
+        "actual": {"available": True, "status": "live", "headline": "利上げ",
+                   "metrics": {"decision": "hike", "decisionDate": "2026-12-09"}}}, now_iso=t0)
+    upper = {"2026-09-06": 3.75, "2026-09-16": 3.75, "2026-09-17": 4.00, "2026-09-26": 4.00,
+             "2026-10-18": 4.00, "2026-10-28": 4.00, "2026-10-29": 4.00, "2026-11-07": 4.00}
+    asked = []
+    def fake(sid, limit=16, start=None, end=None):
+        asked.append((sid, start, end))
+        rows = sorted(((d, v if sid == "DFEDTARU" else v - 0.25) for d, v in upper.items()
+                       if start <= d <= end), reverse=True)
+        return fred(rows)
+    monkeypatch.setattr(scanner, "_MACRO_ANALYSIS", {r["eventId"]: deepcopy(r) for r in (sept, octo, dec)})
+    monkeypatch.setattr(scanner, "_macro_analysis_restore_once", lambda: None)
+    monkeypatch.setattr(scanner, "_MACRO_ANALYSIS_FILE", str(tmp_path / "macro.json"))
+    monkeypatch.setattr(scanner, "_ai_now_iso", lambda: t1)
+    monkeypatch.setattr(scanner, "_macro_important_events", lambda limit: [])
+    monkeypatch.setattr(scanner, "_fred_raw", fake)
+    assert scanner._refresh_macro_results()["resultsFetched"] == 2
+    assert ("DFEDTARU", "2026-09-06", "2026-09-26") in asked
+    assert not any(start and start.startswith("2026-11-29") for _, start, _ in asked)   # 12/9 not read
+    saved = scanner._MACRO_ANALYSIS["us-fomc-2026-09-16"]
+    assert saved["actual"]["metrics"]["decision"] == "hike"
+    assert saved["actual"]["metrics"]["decisionDate"] == "2026-09-16"
+    assert "利上げ（目標レンジ 3.75〜4.00%）" in saved["actual"]["headline"]
+    assert len(saved["resultRevisions"]) == 2
+    held = scanner._MACRO_ANALYSIS["us-fomc-2026-10-28"]["actual"]["metrics"]
+    assert held["decision"] == "hold" and held["decisionDate"] == "2026-10-28"
+    # Corrected results are not read again.
+    asked.clear()
+    scanner._refresh_macro_results()
+    assert asked == []
