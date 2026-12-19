@@ -25,6 +25,8 @@ def _full_body(syms, source_day=None):
 
 def _setup(monkeypatch):
     monkeypatch.setattr(scanner, "_TWELVEDATA_API_KEY", "k")
+    # 2026-12-20: the retired Twelve Data fallback is exercised with its switch on.
+    monkeypatch.setattr(scanner, "_TWELVEDATA_FETCH_ENABLED", True)
     scanner._TD_TS_CACHE.clear()
     scanner._ETF_LAST_PRICE.clear()
 

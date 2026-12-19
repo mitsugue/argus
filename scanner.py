@@ -3535,6 +3535,9 @@ def _owner_jp_symbols_for_warm(limit=None):
 # Twelve Data's /quote accepts comma-separated symbols, so all four names are
 # fetched in ONE request (4 credits) per cache refresh — free-tier-safe.
 _TWELVEDATA_API_KEY = os.environ.get("TWELVEDATA_API_KEY")
+# 2026-12-20 あなた「twelvedataも減らしたい・代わりをmoomooで」: 米国の値段と日足は moomoo が主で、
+# Twelve Data は 11/15 から毎回失敗していた(無料の Basic)。もう呼ばない。足りない銘柄は moomoo に頼む。
+_TWELVEDATA_FETCH_ENABLED = False
 _TWELVEDATA_QUOTE   = "https://api.twelvedata.com/quote"
 
 # 2026-10-27 (owner): no fallback values; an unreachable quote carries no numbers.
@@ -12226,6 +12229,7 @@ def _td_timeseries(symbols):
         else:
             missing.append(raw)
     if missing:
+        _note_moomoo_daily_interest(missing, now)
         out.update(_td_timeseries_provider(missing))
     return out
 
@@ -12276,7 +12280,7 @@ def _td_timeseries_provider(symbols):
     # time without upgrading the missing members.
     if cached and now < float(cached.get("expires") or 0.0):
         return dict(usable_prev)
-    if not _TWELVEDATA_API_KEY:
+    if not (_TWELVEDATA_FETCH_ENABLED and _TWELVEDATA_API_KEY):
         return dict(usable_prev)
     try:
         r = _td_get("time_series", _TWELVEDATA_TS, params={
@@ -12395,7 +12399,7 @@ def _td_price_history(sym):
     if c and now < c["expires"]:
         return c["data"]
     data = None
-    if _TWELVEDATA_API_KEY:
+    if _TWELVEDATA_FETCH_ENABLED and _TWELVEDATA_API_KEY:
         try:
             r = _td_get("time_series", _TWELVEDATA_TS, params={
                 # v13.5.14: ten-year corpus (≈252 sessions × 10) for the
@@ -40810,7 +40814,7 @@ def _asset_chart_provider_history(symbol, market):
         else:
             _note_moomoo_daily_interest([symbol], now)
             us_source = "twelvedata"
-            if not _TWELVEDATA_API_KEY:
+            if not (_TWELVEDATA_FETCH_ENABLED and _TWELVEDATA_API_KEY):
                 raise RuntimeError("twelvedata_not_configured")
             response = _td_get("time_series",
                 _TWELVEDATA_TS,

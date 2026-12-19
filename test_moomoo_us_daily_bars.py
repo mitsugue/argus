@@ -143,12 +143,16 @@ def test_history_and_chart_rows_say_moomoo(server):
     assert td_calls == []
 
 
-def test_missing_bars_fall_back_to_twelve_data_and_ask_the_bridge(server, monkeypatch):
+def test_missing_bars_ask_the_bridge_and_never_call_twelve_data(server, monkeypatch):
+    # 2026-12-20: Twelve Data is no longer called (it failed every time since
+    # 11/15); a symbol without moomoo bars is asked of the bridge instead.
     client, td_calls = server
     monkeypatch.setattr(scanner, "_TWELVEDATA_API_KEY", "test-only")
-    assert scanner._td_price_history("AMD") is None          # TD attempted (fails in tests)
-    assert td_calls and td_calls[-1][1] == "AMD"
+    assert scanner._td_price_history("AMD") is None
+    assert td_calls == []
     assert "AMD" in scanner._MOOMOO_DAILY_INTEREST
+    scanner._td_timeseries(["XLB"])
+    assert td_calls == [] and "XLB" in scanner._MOOMOO_DAILY_INTEREST
     plan = client.get("/api/argus/us-universe?scope=reference").get_json()
     asked = {item["symbol"]: item for item in plan["daily"]}
     assert "AMD" in asked and asked["AMD"]["full"] is True
