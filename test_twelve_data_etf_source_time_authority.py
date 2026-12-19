@@ -30,6 +30,8 @@ class _Resp:
 @pytest.fixture(autouse=True)
 def _isolate_etf_state(monkeypatch):
     monkeypatch.setattr(scanner, "_TWELVEDATA_API_KEY", "test-key")
+    # 2026-12-20: the retired Twelve Data fallback is exercised with its switch on.
+    monkeypatch.setattr(scanner, "_TWELVEDATA_FETCH_ENABLED", True)
     monkeypatch.setattr(scanner.time, "time", lambda: NOW)
     monkeypatch.setattr(scanner, "_ETF_LAST_PRICE", {})
     monkeypatch.setattr(scanner, "_TD_TS_CACHE", {})
