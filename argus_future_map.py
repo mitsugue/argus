@@ -19,7 +19,7 @@ REMOTE_PATH = "market-analysis/v1/future-map/current.json"
 TAGS = ("売り時", "急落", "下落", "戻り", "注意", "底", "大底", "―")
 TAG_TONE = {"売り時": "red", "急落": "red", "下落": "red", "戻り": "amber", "注意": "amber",
             "底": "green", "大底": "green", "―": "grey"}
-MAX_ROWS = 40
+MAX_ROWS = 80          # 2026-12-20: 出どころを4つ足すため(owner)
 MAX_TEXT = 40
 KEEP_PAST_DAYS = 14
 LEAD_ROWS = 4          # rows shown first
