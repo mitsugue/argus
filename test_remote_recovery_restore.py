@@ -102,7 +102,7 @@ def _full(wal=FULL_WAL):
 
 def _artifacts(*, key=CURRENT_KEY, key_id=CURRENT_ID, mission_count=300,
                target_wal=RECOVERY_WAL, nonce=b"\xc1" * 12,
-               generation_digit="c"):
+               generation_digit="c", ledger_base=BASE_SHA):
     events = [_event(target_wal)]
     meta = {
         "totalObserved": 1,
@@ -153,7 +153,7 @@ def _artifacts(*, key=CURRENT_KEY, key_id=CURRENT_ID, mission_count=300,
         checkpoint_id=CHECKPOINT_ID,
         source_checkpoint_hash="a" * 64,
         checkpoint_verified_at=RECOVERY_AT,
-        ledger_base_commit_sha=BASE_SHA,
+        ledger_base_commit_sha=ledger_base,
         nonce_authority={
             "schemaVersion": recovery.NONCE_AUTHORITY_SCHEMA,
             "keyMaterialCounters": {
@@ -931,6 +931,90 @@ def test_keyed_boot_equal_exact_pair_prefers_coherent_local():
             "authority"] == "local"
         assert scanner._MISSIONS == targets["missions"]
         assert not any(url.endswith("/osint/memory.json") for url in _urls(get))
+
+
+OLDER_BASE_SHA = "9" * 40
+
+
+def test_keyed_boot_equal_wal_local_that_verified_remote_pair_stays_local():
+    remote_readback, remote_envelope, remote_targets = _artifacts(
+        target_wal=RECOVERY_WAL, mission_count=1,
+        ledger_base=OLDER_BASE_SHA)
+    local_readback, local_envelope, local_targets = _artifacts(
+        target_wal=RECOVERY_WAL, mission_count=3,
+        nonce=b"\xb1" * 12, generation_digit="b")
+    assert local_readback["receiptHash"] == remote_readback["receiptHash"]
+    local_sealed, local_sidecar = _sealed_local_pair(
+        key=CURRENT_KEY, key_id=CURRENT_ID, readback=local_readback,
+        envelope=local_envelope, targets=local_targets,
+        generation_digit="2")
+    ancestry = [
+        _commit_metadata(PINNED_SHA, [BASE_SHA]),
+        _commit_metadata(BASE_SHA, [OLDER_BASE_SHA]),
+        _commit_metadata(OLDER_BASE_SHA, []),
+        _commit_metadata(PINNED_SHA, [BASE_SHA]),
+        _commit_metadata(BASE_SHA, [OLDER_BASE_SHA]),
+    ]
+    with tempfile.TemporaryDirectory() as root, \
+            scanner_storage(root) as paths, \
+            mock.patch.dict(os.environ, _key_env(), clear=False):
+        _install_local_pair(paths, root, local_sealed, local_sidecar)
+        with mock.patch.object(
+                scanner.requests, "get", side_effect=
+                _keyed_local_probe_responses(
+                    remote_readback, remote_envelope,
+                    ancestry=ancestry)) as get:
+            assert scanner._osint_restore_once() == "persistent_local"
+        assert scanner._DURABLE_STATE["remoteRecoveryNonceBoot"][
+            "authority"] == "local"
+        assert scanner._MISSIONS == local_targets["missions"]
+        assert scanner._MISSIONS != remote_targets["missions"]
+        assert not any(url.endswith("/osint/memory.json") for url in _urls(get))
+
+
+def test_equal_wal_receipt_proof_requires_the_exact_remote_receipt():
+    remote_readback, remote_envelope, _remote_targets = _artifacts(
+        target_wal=RECOVERY_WAL, mission_count=1,
+        ledger_base=OLDER_BASE_SHA)
+    local_readback, local_envelope, local_targets = _artifacts(
+        target_wal=RECOVERY_WAL, mission_count=3,
+        nonce=b"\xb1" * 12, generation_digit="b")
+    local_sealed, _local_sidecar = _sealed_local_pair(
+        key=CURRENT_KEY, key_id=CURRENT_ID, readback=local_readback,
+        envelope=local_envelope, targets=local_targets,
+        generation_digit="2")
+    remote_payload = recovery.decrypt_envelope(
+        remote_envelope, CURRENT_KEY, key_identifier=CURRENT_ID)
+    local_payload = recovery.decrypt_envelope(
+        local_envelope, CURRENT_KEY, key_identifier=CURRENT_ID)
+
+    class _Pair:
+        def __init__(self, payload):
+            self._payload = payload
+
+    checkpoint = copy.deepcopy(local_sealed)
+    assert scanner._local_checkpoint_verified_remote_pair(
+        checkpoint, _Pair(local_payload), _Pair(remote_payload))
+    # Another receipt at the same WAL is still split-brain evidence.
+    other = copy.deepcopy(checkpoint)
+    other["remoteJournalCycle"]["compactReceiptHash"] = "6" * 16
+    assert not scanner._local_checkpoint_verified_remote_pair(
+        other, _Pair(local_payload), _Pair(remote_payload))
+    # A pair on the same base was not rebased by a verified read-back.
+    same_base = dict(remote_payload, ledgerBaseCommitSha=BASE_SHA)
+    assert not scanner._local_checkpoint_verified_remote_pair(
+        checkpoint, _Pair(local_payload), _Pair(same_base))
+    # A different verified WAL is not this publication.
+    moved = copy.deepcopy(checkpoint)
+    moved["remoteJournalCycle"]["remoteWalAppliedSequence"] = RECOVERY_WAL - 1
+    moved["remoteJournalCycle"]["verifiedWalSequence"] = RECOVERY_WAL - 1
+    assert not scanner._local_checkpoint_verified_remote_pair(
+        moved, _Pair(local_payload), _Pair(remote_payload))
+    # An unverified cycle never proves anything.
+    unverified = copy.deepcopy(checkpoint)
+    unverified["remoteJournalCycle"]["readBackVerified"] = False
+    assert not scanner._local_checkpoint_verified_remote_pair(
+        unverified, _Pair(local_payload), _Pair(remote_payload))
 
 
 def test_keyed_boot_legacy_head_newer_than_local_fails_without_full_fallback():
