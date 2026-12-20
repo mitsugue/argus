@@ -234,3 +234,18 @@ def test_the_existing_collection_workflow_carries_the_notification():
     assert "secrets.ARGUS_ADMIN_TOKEN" in job and "echo \"$ARGUS_ADMIN_TOKEN" not in job
     import os
     assert not os.path.exists(".github/workflows/future-map-refresh.yml")
+
+
+def test_new_sources_stay_hidden_and_the_row_cap_is_eighty():
+    # 2026-12-20 (owner): four more sources (src_d..src_g) join; the public form
+    # still drops every source symbol, and up to 80 rows are accepted.
+    doc = copy.deepcopy(DOC)
+    doc["rows"][0]["sources"] = ["src_d", "src_e", "src_f", "src_g"]
+    assert "src_" not in json.dumps(f.validate(doc))
+    base = doc["rows"][2]
+    many = copy.deepcopy(DOC)
+    many["rows"] = [dict(base, id="r%02d" % i) for i in range(f.MAX_ROWS)]
+    assert f.MAX_ROWS == 80 and len(f.validate(many)["rows"]) == 80
+    many["rows"].append(dict(base, id="over"))
+    with pytest.raises(f.FutureMapError):
+        f.validate(many)
