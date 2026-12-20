@@ -592,8 +592,16 @@ export const ArgusTodayPanel: React.FC<Props> = ({
   // owner 2026-12-20: 「Today のデータ待ちを直す」.
   const evidenceFailed = !decisionEvidence.loading && !!decisionEvidence.error
     && !decisionEvidence.generatedAt && !decisionEvidence.subjects;
+  // The other risk inputs (events, news signals) arrive a moment after the evidence:
+  // keep 読み込み中 for a short grace after the first read, then show the real wait.
+  const [settleGrace, setSettleGrace] = React.useState(true);
+  React.useEffect(() => {
+    if (decisionEvidence.loading) return undefined;
+    const timer = window.setTimeout(() => setSettleGrace(false), 3_000);
+    return () => window.clearTimeout(timer);
+  }, [decisionEvidence.loading]);
   const evidencePending = evidenceFailed
-    || (decisionEvidence.loading && view.canonicalDecision.status === 'DATA_GATED');
+    || (view.canonicalDecision.status === 'DATA_GATED' && (decisionEvidence.loading || settleGrace));
   const comparison = useJapanMarketComparison(5);
   const signStudy = comparison.document?.forecast.signEventStudy;
   const { brief: editorialBrief } = useMarketBrief();
