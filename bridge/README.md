@@ -65,7 +65,7 @@ journalctl -u argus-bridge -f         # ログ確認
 ## 動作確認(どこからでも)
 
 ```bash
-curl -s https://argus-backend-3j2m.onrender.com/api/argus/bridge/status | python3 -m json.tool
+curl -s https://mac-mini.tail4e6125.ts.net/api/argus/bridge/status | python3 -m json.tool
 # → bridge/market別の公開可能な状態と最終push時刻を確認
 ```
 
@@ -143,7 +143,7 @@ systemctl status argus-bridge
 journalctl -u argus-bridge -n 120 --no-pager
 df -h
 # どこからでも(公開・秘密なし):
-curl -s https://argus-backend-3j2m.onrender.com/api/argus/bridge/status | python3 -m json.tool
+curl -s https://mac-mini.tail4e6125.ts.net/api/argus/bridge/status | python3 -m json.tool
 ```
 
 ### コード更新の反映(このリポジトリを更新したら)

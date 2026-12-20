@@ -8,7 +8,7 @@ what the risk is, why, what to touch, what to avoid, and what to wait
 for next.
 
 - **Live app:** https://mitsugue.github.io/argus/
-- **Backend API:** https://argus-backend-3j2m.onrender.com
+- **Backend API:** https://mac-mini.tail4e6125.ts.net
 
 A.R.G.U.S. does not predict the future. It classifies current market
 conditions and organizes possible action categories based on risk
@@ -355,7 +355,7 @@ Copy-for-GPT-5.5-Pro Handoff path (and a future Deep Scan).
   `X-ARGUS-ADMIN-TOKEN`, behind the gate (enabled flag, daily limit, min
   interval, country allow-list, soft lock). Example (placeholder token only):
   ```
-  curl -X POST https://argus-backend-3j2m.onrender.com/api/argus/ai-judgment/run \
+  curl -X POST https://mac-mini.tail4e6125.ts.net/api/argus/ai-judgment/run \
     -H "X-ARGUS-ADMIN-TOKEN: <ARGUS_ADMIN_TOKEN>"
   ```
 - Cost control: `AI_JUDGE_ENABLED` gates execution; `AI_JUDGE_MAX_RUNS_PER_DAY`

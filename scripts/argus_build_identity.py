@@ -36,7 +36,7 @@ DEFAULT_MANIFEST_URL = (
     "https://raw.githubusercontent.com/mitsugue/argus/"
     "production-release/production/argus-backend.json"
 )
-DEFAULT_BACKEND_URL = "https://argus-backend-3j2m.onrender.com"
+DEFAULT_BACKEND_URL = "https://mac-mini.tail4e6125.ts.net"
 DEFAULT_STATE_FILE = "/var/lib/argus-build-identity/state.json"
 DEFAULT_DECISION_FILE = "/run/argus-build-identity/decision.json"
 FULL_SHA_RE = re.compile(r"^[0-9a-f]{40}$")

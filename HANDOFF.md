@@ -247,7 +247,7 @@ git log --oneline -8
 grep '"version"' web/package.json
 
 # 3. 本番バックエンドの公開サービス/鮮度/システム健全性
-curl -s https://argus-backend-3j2m.onrender.com/api/argus/data-quality/status | python3 -m json.tool
+curl -s https://mac-mini.tail4e6125.ts.net/api/argus/data-quality/status | python3 -m json.tool
 ```
 
 次の実装は **ニュース/ブラックスワン原因検知 or 判断ログのoutcome tracking（精度測定ループ）**（下の「ロードマップ」参照）。
@@ -272,7 +272,7 @@ curl -s https://argus-backend-3j2m.onrender.com/api/argus/data-quality/status | 
 - **Repo:** `mitsugue/argus`
 - **ローカルパス:** `/Users/mitsugumatsumoto/argus/.claude/worktrees/youthful-hopper`
   （branch: `claude/youthful-hopper`）。**旧 `/Users/mitsugumatsumoto/stock-scanner` は使わない。**
-- **バックエンド:** https://argus-backend-3j2m.onrender.com
+- **バックエンド:** https://mac-mini.tail4e6125.ts.net
   （Python Flask、単一ファイル `scanner.py`、Render、`main` push で auto-deploy）
 - **フロントエンド:** https://mitsugue.github.io/argus/
   （React 18 + TypeScript + Vite、GitHub Pages、base `/argus/`、`web/` 配下）

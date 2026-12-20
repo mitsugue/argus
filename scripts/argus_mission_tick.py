@@ -108,7 +108,7 @@ def _identity_decision() -> dict[str, object]:
 
 def main() -> int:
     base = os.environ.get(
-        "ARGUS_BACKEND_URL", "https://argus-backend-3j2m.onrender.com"
+        "ARGUS_BACKEND_URL", "https://mac-mini.tail4e6125.ts.net"
     ).rstrip("/")
     token = os.environ.get("ARGUS_ADMIN_TOKEN", "")
     if not token:

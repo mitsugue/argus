@@ -45,7 +45,7 @@ from .session_truth import (
 
 DEFAULT_SYMBOLS = ("8058", "9984", "5803")
 REFERENCE_ENDPOINT = (
-    "https://argus-backend-3j2m.onrender.com/api/argus/japan-watchlist"
+    "https://mac-mini.tail4e6125.ts.net/api/argus/japan-watchlist"
 )
 PRICE_COLUMNS = (
     "pDPP", "tDPP:T", "pPRP", "pDOP", "tDOP:T", "pDHP", "tDHP:T",
