@@ -18,7 +18,7 @@ from scripts import recovery_admission
 
 ROOT = pathlib.Path(__file__).resolve().parent
 WORKFLOWS = ROOT / ".github" / "workflows"
-HOST = "argus-backend-3j2m.onrender.com"
+HOST = "mac-mini.tail4e6125.ts.net"
 OPEN_ROUTES = ("/healthz", "/readyz")
 BACKEND_READ = re.compile(r'"\$BE(/api/argus/[^"\s]*)"')
 TOKEN_MARKERS = ("X-ARGUS-ADMIN-TOKEN", "--header-env X-ARGUS-ADMIN-TOKEN")

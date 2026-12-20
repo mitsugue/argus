@@ -28,7 +28,7 @@ const OUT_DIR = path.resolve(process.env.ARGUS_ACCEPTANCE_OUT
 const PROFILE_DIR = path.resolve(process.env.ARGUS_WARM_PROFILE_DIR
   || '../artifacts/market-warm-profile');
 const BACKEND_ORIGIN = (process.env.ARGUS_BACKEND_URL
-  || 'https://argus-backend-3j2m.onrender.com').replace(/\/$/, '');
+  || 'https://mac-mini.tail4e6125.ts.net').replace(/\/$/, '');
 const owner = createBrowserOwner({ baseUrl: BACKEND_ORIGIN, publicUrl: PUBLIC_URL });
 const TODAY_URL = `${PUBLIC_URL.replace(/\/?$/, '/')}#today`;
 // Production snapshots can cross the five-second boundary even after the

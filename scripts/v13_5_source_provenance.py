@@ -142,7 +142,7 @@ REVIEWED_EXTENSION_BLOBS = {
     'argus_archive_health.py': 'bfe9b4143f25f74ef116b976d12be0abf4439f65',
     'test_argus_archive_health.py': '9f883cacfd8d4725dcb1bf2cfb7b80e20a4490f1',
     # the owner runbook
-    'docs/ops/OWNER_RUNBOOK_JA.md': 'bc995fa70fec17d3c565533edc0c4bdda973622a',
+    'docs/ops/OWNER_RUNBOOK_JA.md': 'be966e270f8540710dfc025293812f485259d435',
     # the startup log visibility
     'test_argus_startup_visibility.py': '2f5ebb2e7909ff01b252280dddf56f089a8bc129',
     # the heavy tick serialization
@@ -161,7 +161,7 @@ REVIEWED_EXTENSION_BLOBS = {
     # the owner-mode machine readers and the post-merge 4 GiB gate
     'docs/ARGUS_CHECKPOINT_V2_RSS_RETENTION_REPORT.md': 'de1dcfe52957ef040bc7a12e22a076e6819843ff',
     # the owner-mode machine readers and the post-merge 4 GiB gate
-    '.github/workflows/smoke-test.yml': 'de22b6d30407933d861aff092c78e096bc8b39b2',
+    '.github/workflows/smoke-test.yml': '23defa9e1badf709d1babce0392cbf7e8aacbb29',
     # the market store residency (v13.7.59 candidate)
     'test_argus_market_store_residency.py': '0461ce83cd33c82ea5e6cfd2fdfa49c55e3bbe3d',
     # the market store residency (v13.7.59 candidate)
@@ -250,7 +250,7 @@ REVIEWED_EXTENSION_BLOBS = {
     'web/scripts/owner-auth-reader-fixture.py': '087a683178544247455292c4e1bc7895272a2db4',
     'test_warm_protected_reads.py': 'a98c373cc722b91de8aa129e4abb827d2c4d1deb',
     'test_owner_auth_reader_contract.py': '1d1912635a35ce91e05f720f69b15f861ae5e29f',
-    'scripts/warm_protected_reads.py': 'a355f5a3187fc0ea1eea2e44245a566647771073',
+    'scripts/warm_protected_reads.py': 'c27f364d0809b3d3538d474176f530d605c22af8',
     'docs/OWNER_TODAY_HTTPS_ACCEPTANCE.md': 'b84ae41e534fb84314e8e4f9279ae300803e0fe9',
     'docs/OWNER_BROWSER_CONTINUITY.md': '3c729f6024df2d90c21601cb59b989e51dcc5364',
     'docs/OWNER_AUTH_READER_MIGRATION.md': 'fb99b3d02f98e06a0f0aeb6919f19ca8e764d48f',
@@ -297,8 +297,8 @@ REVIEWED_EXTENSION_BLOBS = {
     'test_argus_material_translation.py': '82e51392f106147a83b6d50a4c8d22b221c6cd17',
     'test_argus_queue_v1152_backend.py': 'ec3d8c65c5b48755539e0dfdc0f93ccf6362cfb1',
     'test_argus_shared_bridge.py': 'd446357ac096b172b7ad9f6d4a691844821d9fff',
-    'bridge/README.md': '48229362b8b1bd0bdfed582566f0d34f4cad8f4f',
-    'bridge/bridge.env.example': 'b6dbd6d5d7185d2949908ab8699bb3160bd26a31',
+    'bridge/README.md': '3e0a861e1e4bad426b10084fba4420645ad227c9',
+    'bridge/bridge.env.example': '80d41177ef645ac1aede0354118717d1f482e488',
     'bridge/moomoo_push.py': '5268c303608bad317a6e47bbe891a64860959674',
     'test_argus_saved_overview.py': 'a0a24d21fa9d37ee44d3e69a9e2991b3dbbe910a',
     'test_argus_overview_policy.py': '3051e457321f71c6e7a4ba1e9ce34179e42a0877',
@@ -314,7 +314,7 @@ REVIEWED_EXTENSION_BLOBS = {
     'docs/V13_7_SHAPEUP_ACCEPTANCE.md': '685f1e1d700acc4cc3547efc6c94d8aa5eb10225',
     'test_rules.py': 'abd12bdef22d6aca378aa56cb3320cd905dfe6a8',
     'bridge/trigger_closepin.sh': '83ee01384660bb8799a863e080021a7fa35c1e3d',
-    'scripts/run_breadth_freshness.py': '8ee3ad78a625619202f8c3576201fa4f52eb9a8e',
+    'scripts/run_breadth_freshness.py': 'bc7a6d739d264e4eb53a830cb9c24e71852faf8d',
     'test_breadth_freshness_workflow.py': 'e8ed1942175b75416caec8711363cfc771b90e3d',
     'argus_tick_durability.py': '591508252711cdef416c821ab157d163cc2a1741',
     'argus_jp_fiscal_monitor.py': '3584e845b3c66c2ebdbb41aae6e8b3bfd9866117',
@@ -532,13 +532,13 @@ REVIEWED_EXTENSION_BLOBS = {
     "web/src/components/system/BackupStatusOverview.tsx": "522d4d126f581adc054af2543a1c4313850de9a3",
     "web/src/lib/vault.ts": "adfeb98a71f62ea7b368dac2c1becf8e32d144ac",
     "web/scripts/news-history.test.mjs": "ca77521b1d89cf30a278b9cf01f0bf3ccee8a371",
-    "web/scripts/public-market-acceptance.mjs": "f0a942794d49bc4c1f3984b9d81efcedc7447bdc",
+    "web/scripts/public-market-acceptance.mjs": "274a5e9020bbb2204ba6fe60554153ab2ce9e45f",
     "web/scripts/canonical-snapshot-selection.mjs": "c815eb02a4b36a60000e35f4dc2a833a855fb457",
     "web/scripts/index-chart-isolation.test.mjs": "70672a0958765b555da39f2df553672dd154933b",
     "argus_osint_engine.py": "f49f3c8cb2c4fd88bdffa499d9d8902ca711155a",
     "test_argus_v12_1_1.py": "8aa9fa50d531311f75cbb4642aae721e9af8ff56",
     "test_argus_v12_1_3.py": "8478bce3f5811d5331cc24c800412fee8b37e1de",
-    ".github/workflows/ai-rejudge.yml": "12049a1a21cef6ae9a382a19ff55a39e4e9b037a",
+    ".github/workflows/ai-rejudge.yml": "34855601ba5565026499d1bb675a2d7900359af2",
     "test_argus_official_lifecycle.py": "94895d787c27281d6699182cce75a415c7ad896b",
     "test_workflow_http.py": "6b0382ee83f4a458fe14072b4e4cdfe5e1948159",
     # v13.7.18 owner-required Today consolidation: these exact acceptance
@@ -548,9 +548,9 @@ REVIEWED_EXTENSION_BLOBS = {
     "test_argus_v13_1_1.py": "45f9a9adca9336098d1ee5bd856a0a5900106c15",
     # Owner-authorized v13.7 operating-cost reduction: retire redundant
     # scheduled workflows while retaining manual recovery and product tests.
-    ".github/workflows/ai-rejudge.yml": "12049a1a21cef6ae9a382a19ff55a39e4e9b037a",
-    ".github/workflows/crypto-watch.yml": "9e85d095f18eb9312fab4ae9a562758a20309559",
-    ".github/workflows/mover-causes.yml": "bf454c6efb282a024a4129ff8de4516ea8b05e2a",
+    ".github/workflows/ai-rejudge.yml": "34855601ba5565026499d1bb675a2d7900359af2",
+    ".github/workflows/crypto-watch.yml": "ec6f4b7dbdff8694df7df550c1beeaf4f5c323ca",
+    ".github/workflows/mover-causes.yml": "5d56c701664ab08a9abf8dd7d43d23bab15a8387",
     "test_retired_background_workflows.py": "bbfe02c081353b142cde8e106ac619f67cec6dd0",
     # Owner-authorized Gemini retirement regression coverage. This fixes only
     # the exact Terra-only operational workflow test; later edits fail closed.
@@ -767,6 +767,14 @@ AUTHORIZED_EXTENSION_PATHS = frozenset({
     # row stays LICENSE_BLOCKED and is never impersonated.
     "argus_index_valuation_proxy.py",
     "test_argus_index_valuation_proxy.py",
+    "scripts/check_argus_mission_timer.sh",
+    "scripts/caos_watchtower_worker.py",
+    "scripts/argus_mission_tick.py",
+    "scripts/argus_build_identity.py",
+    "ops/systemd/argus-mission-tick.env.example",
+    "docs/ARGUS_REVIEW_FOR_GPT.md",
+    "bridge/scripts/safe_public_bridge_status.sh",
+    "HANDOFF.md",
     "test_argus_news_luna_shadow.py",
     "test_argus_judgment_model_sol.py",
     "test_argus_brief_materials.py",

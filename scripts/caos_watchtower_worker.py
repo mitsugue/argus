@@ -9,7 +9,7 @@ DISABLED BY DEFAULT. To enable on Render, add a Background Worker service with:
     Env: CAOS_WATCHTOWER_WORKER_ENABLED=true
          CAOS_WATCHTOWER_INTERVAL_SEC=300          (min 120)
          ARGUS_ADMIN_TOKEN=<same token as the web service>
-         ARGUS_BACKEND_URL=https://argus-backend-3j2m.onrender.com
+         ARGUS_BACKEND_URL=https://mac-mini.tail4e6125.ts.net
 
 Never logs the token. Never stores article bodies. Keeps going on any failure.
 """
@@ -21,7 +21,7 @@ import requests
 
 ENABLED = os.environ.get("CAOS_WATCHTOWER_WORKER_ENABLED", "false").lower() in ("1", "true", "yes")
 INTERVAL = max(120, int(os.environ.get("CAOS_WATCHTOWER_INTERVAL_SEC", "300")))
-BASE = os.environ.get("ARGUS_BACKEND_URL", "https://argus-backend-3j2m.onrender.com").rstrip("/")
+BASE = os.environ.get("ARGUS_BACKEND_URL", "https://mac-mini.tail4e6125.ts.net").rstrip("/")
 TOKEN = os.environ.get("ARGUS_ADMIN_TOKEN", "")
 
 

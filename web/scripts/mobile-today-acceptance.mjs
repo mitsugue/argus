@@ -19,7 +19,7 @@ const EXPECTED_VERSION = process.env.ARGUS_EXPECTED_VERSION || '';
 const EXPECTED_SHA = process.env.ARGUS_EXPECTED_SHA || '';
 const OUT_DIR = path.resolve(process.env.ARGUS_MOBILE_ACCEPTANCE_OUT
   || '/tmp/argus-mobile-today-acceptance');
-const BACKEND_ORIGIN = (process.env.ARGUS_BACKEND_URL || 'https://argus-backend-3j2m.onrender.com').replace(/\/$/, '');
+const BACKEND_ORIGIN = (process.env.ARGUS_BACKEND_URL || 'https://mac-mini.tail4e6125.ts.net').replace(/\/$/, '');
 const owner = createBrowserOwner({ baseUrl: BACKEND_ORIGIN, publicUrl: PUBLIC_URL });
 const selectCanonicalNikkeiFiveDay = page => selectCanonicalWithReload(page, {
   beforeReload: owner.logout, afterReload: owner.login,

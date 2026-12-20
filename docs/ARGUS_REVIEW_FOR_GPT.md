@@ -25,7 +25,7 @@ ARGUS は**予測エンジンでも自動売買でもない**。「いま市場�
 
 ## 1. アーキテクチャ
 
-- **バックエンド**: Flask `scanner.py`。Render Starter。`https://argus-backend-3j2m.onrender.com`。`main` から autoDeploy。`/healthz` の buildSha でデプロイ検証。Round 1のroute catalogは158 contracts。
+- **バックエンド**: Flask `scanner.py`。Render Starter。`https://mac-mini.tail4e6125.ts.net`。`main` から autoDeploy。`/healthz` の buildSha でデプロイ検証。Round 1のroute catalogは158 contracts。
 - **純ロジック・モジュール**(stdlib・ユニットテスト付き): `argus_rules`(行動分類), `argus_events`(24/7イベント検知), `argus_research`(EDINET等の決定論ドシエ), `argus_event_store`(イベント永続), `argus_ai_cost`(AI予算ハード上限), `argus_calibration`(校正v4: コホート/エポック/採点math), `argus_market_clock`(市場別フォーキャストクロック)。テスト計 **208**。
 - **フロントエンド**: React18 + TS + Vite。GitHub Pages `/argus/`。現行primary surfaceはToday / Holdings / Notifications / Settingsの4つ。
 - **EC2 ブリッジ**: moomoo OpenD の 15秒スナップショットを HMAC+admin で `/quote-push` に送る。OpenD ポート11111はローカルのみ(非公開)。

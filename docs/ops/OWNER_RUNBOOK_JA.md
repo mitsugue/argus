@@ -24,7 +24,7 @@
 ブラウザで次を開きます。ログイン不要です。
 
 ```
-https://argus-backend-3j2m.onrender.com/healthz
+https://mac-mini.tail4e6125.ts.net/healthz
 ```
 
 - `"status":"ok"` と出れば、サーバーは動いています。
@@ -34,7 +34,7 @@ https://argus-backend-3j2m.onrender.com/healthz
 次に、準備完了かを見ます。
 
 ```
-https://argus-backend-3j2m.onrender.com/readyz
+https://mac-mini.tail4e6125.ts.net/readyz
 ```
 
 - `"ready":true` なら、保存データの復元まで終わっています。

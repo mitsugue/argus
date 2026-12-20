@@ -6,7 +6,7 @@ inputs:
     default: '0'
   backend-url:
     required: false
-    default: 'https://argus-backend-3j2m.onrender.com'
+    default: 'https://mac-mini.tail4e6125.ts.net'
   candidate-sha:
     required: true
   candidate-tree:

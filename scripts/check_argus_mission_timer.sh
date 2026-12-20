@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-BASE="${ARGUS_BACKEND_URL:-https://argus-backend-3j2m.onrender.com}"
+BASE="${ARGUS_BACKEND_URL:-https://mac-mini.tail4e6125.ts.net}"
 
 systemctl is-enabled --quiet argus-mission-tick.timer
 systemctl is-active --quiet argus-mission-tick.timer

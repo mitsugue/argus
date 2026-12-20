@@ -129,7 +129,7 @@ v13.6.0（統合 AI と画面リニューアル、Codex + Astra）に引き継�
 
 | 面 | 識別子 | 確認方法 |
 |---|---|---|
-| バックエンド | Render `argus-backend-3j2m`、`/healthz` の `backendVersion` / `buildSha` | `curl https://argus-backend-3j2m.onrender.com/healthz` |
+| バックエンド | Render `argus-backend-3j2m`、`/healthz` の `backendVersion` / `buildSha` | `curl https://mac-mini.tail4e6125.ts.net/healthz` |
 | フロント | GitHub Pages `https://mitsugue.github.io/argus/`、`__ARGUS_VERSION__` | ページソースの先頭 8KB |
 | 製品バージョン | `product-version.json` / `backend-version.json` / `web/package.json` の三点同期 | `test_argus_deploy_scope.py::test_no_stale_version_pin_survives_a_bump` |
 | 配信経路 | 製品 PR → `deploy-pages.yml`（証明書・readiness・acceptance）／Recovery PR → Render 自動デプロイ + `backend-warm-after-deploy.yml` | Actions |

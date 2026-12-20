@@ -39,7 +39,7 @@ except ImportError:
 
 BRIDGE_VERSION = "13.9.18"
 
-BACKEND  = os.environ.get("ARGUS_BACKEND", "https://argus-backend-3j2m.onrender.com").rstrip("/")
+BACKEND  = os.environ.get("ARGUS_BACKEND", "https://mac-mini.tail4e6125.ts.net").rstrip("/")
 TOKEN    = os.environ.get("ARGUS_ADMIN_TOKEN", "")
 # v10.44: HMAC anti-replay. When set (must match Render's ARGUS_BRIDGE_HMAC_SECRET)
 # each push is signed so a captured admin token alone can't replay/forge it.

@@ -32,7 +32,7 @@ concurrency:
 
 # 2026-11-14 Mac mini への引っ越し: 台本が Render を既定にしないよう、手順の全体に住所を渡す。
 env:
-  ARGUS_BACKEND_URL: ${{ vars.ARGUS_BACKEND_URL || 'https://argus-backend-3j2m.onrender.com' }}
+  ARGUS_BACKEND_URL: ${{ vars.ARGUS_BACKEND_URL || 'https://mac-mini.tail4e6125.ts.net' }}
 
 jobs:
   foundation-diagnostics:
@@ -159,7 +159,7 @@ jobs:
             exit 1
           fi
 
-          backend="${{ vars.ARGUS_BACKEND_URL || 'https://argus-backend-3j2m.onrender.com' }}"
+          backend="${{ vars.ARGUS_BACKEND_URL || 'https://mac-mini.tail4e6125.ts.net' }}"
           csv_path="ops/imports/jpx_two_market_credit_20020802_20260710.csv"
           dry_payload="$RUNNER_TEMP/jpx-credit-dry.json"
           commit_payload="$RUNNER_TEMP/jpx-credit-commit.json"
@@ -221,7 +221,7 @@ jobs:
             exit 1
           fi
 
-          backend="${{ vars.ARGUS_BACKEND_URL || 'https://argus-backend-3j2m.onrender.com' }}"
+          backend="${{ vars.ARGUS_BACKEND_URL || 'https://mac-mini.tail4e6125.ts.net' }}"
           response="$RUNNER_TEMP/openai-model-probe.json"
           restore_response="$RUNNER_TEMP/cost-policy-restore.json"
 
