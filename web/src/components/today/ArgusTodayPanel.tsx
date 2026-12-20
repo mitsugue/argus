@@ -586,6 +586,11 @@ export const ArgusTodayPanel: React.FC<Props> = ({
   // from the real market-view projection — the seven-signal system the owner
   // reads first.  The SDA Seven Sign level stays as a secondary line.
   const decisionEvidence = useDecisionEvidence();
+  // No decision evidence has arrived yet in this session (no stored copy either):
+  // a DATA_GATED decision then means "not read yet", not "the data is missing".
+  const evidencePending = !decisionEvidence.generatedAt && !decisionEvidence.subjects
+    && (decisionEvidence.loading || !!decisionEvidence.error);
+  const evidenceFailed = evidencePending && !decisionEvidence.loading && !!decisionEvidence.error;
   const comparison = useJapanMarketComparison(5);
   const signStudy = comparison.document?.forecast.signEventStudy;
   const { brief: editorialBrief } = useMarketBrief();
@@ -816,7 +821,14 @@ export const ArgusTodayPanel: React.FC<Props> = ({
         </div>
       </details>
       <p className="at-decision-status">現在の判断：<strong>{ACTION_JA[view.finalAction]}</strong></p>
-      {waitKindJa(view.canonicalDecision) && <p className="at-wait-kind" data-argus-contract="wait-kind-v1">{waitKindJa(view.canonicalDecision)}</p>}
+      {/* 2026-12-20 (owner: 「Today のデータ待ちを直す」): before this session's
+          first decision-evidence read returns, every input looks missing, so the
+          line read 「データ待ち（市場データ・予測記録・チャートの根拠 ほか3）」 while
+          the data was fine. Until the first read answers it says so instead. */}
+      {evidencePending
+        ? <p className="at-wait-kind" data-argus-contract="wait-kind-v1">{evidenceFailed
+          ? '根拠を取得できません（自動で再取得します）' : <TriangleStepLoader compact label="読み込み中" />}</p>
+        : waitKindJa(view.canonicalDecision) && <p className="at-wait-kind" data-argus-contract="wait-kind-v1">{waitKindJa(view.canonicalDecision)}</p>}
       <details className="at-decision-details">
         <summary>判断の根拠</summary>
       <div className="at-call">
@@ -834,7 +846,7 @@ export const ArgusTodayPanel: React.FC<Props> = ({
             || view.selectedInstrument?.symbol || '', view.selectedInstrument?.label)}</small>
         <strong style={{ color: ACTION_TONE[view.finalAction] }}>{ACTION_JA[view.finalAction]}</strong>
         <span className={`at-authority is-${view.canonicalDecision.status.toLowerCase()}`}>
-          {view.canonicalDecision.status === 'EVALUATED' ? '確認済み' : 'データ待ち'}</span>
+          {view.canonicalDecision.status === 'EVALUATED' ? '確認済み' : evidencePending ? (evidenceFailed ? '取得できません' : '読み込み中') : 'データ待ち'}</span>
       </div>
 
       {/* v13.5.2: Seven Sign is COMPACT — one summary line + seven chips,
