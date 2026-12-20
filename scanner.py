@@ -31823,7 +31823,37 @@ def _select_keyed_recovery_boot_authority(
                 "compactReceiptHash"] == remote._payload[
                     "compactReceiptHash"]:
         return "local"
+    # The writer publishes a pair snapshotted at WAL N; the backend then
+    # read-back-verifies that exact publication and records the receipt in
+    # its checkpoint, which changes the local compact receipt without moving
+    # the WAL.  That local pair is the acknowledged successor of the remote
+    # pair, not split-brain evidence.  Without this, a restart in that window
+    # selected the remote pair and fell into a cold restore.
+    if _local_checkpoint_verified_remote_pair(
+            checkpoint_blob, local, remote):
+        return "local"
     return "remote"
+
+
+def _local_checkpoint_verified_remote_pair(checkpoint_blob, local, remote):
+    """True only when the local checkpoint read back this exact remote pair."""
+    try:
+        verified_commit = _recovery_ledger_base(checkpoint_blob)
+    except ValueError:
+        return False
+    cycle = checkpoint_blob["remoteJournalCycle"]
+    remote_payload = remote._payload
+    remote_receipt = str(remote_payload.get("compactReceiptHash") or "").lower()
+    return bool(
+        re.fullmatch(r"[0-9a-f]{16}", remote_receipt) and
+        verified_commit == local._payload["ledgerBaseCommitSha"] and
+        verified_commit != remote_payload["ledgerBaseCommitSha"] and
+        str(cycle.get("compactReceiptHash") or "").lower() ==
+        remote_receipt and
+        cycle.get("remoteWalAppliedSequence") ==
+        remote_payload["targetWalSequence"] and
+        local._payload["targetWalSequence"] ==
+        remote_payload["targetWalSequence"])
 
 
 def _overlay_remote_recovery(
