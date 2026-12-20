@@ -586,11 +586,14 @@ export const ArgusTodayPanel: React.FC<Props> = ({
   // from the real market-view projection — the seven-signal system the owner
   // reads first.  The SDA Seven Sign level stays as a secondary line.
   const decisionEvidence = useDecisionEvidence();
-  // No decision evidence has arrived yet in this session (no stored copy either):
-  // a DATA_GATED decision then means "not read yet", not "the data is missing".
-  const evidencePending = !decisionEvidence.generatedAt && !decisionEvidence.subjects
-    && (decisionEvidence.loading || !!decisionEvidence.error);
-  const evidenceFailed = evidencePending && !decisionEvidence.loading && !!decisionEvidence.error;
+  // The first evidence read of this page has not finished: a DATA_GATED decision
+  // then means "not read yet", not "the data is missing" (the stored copy from the
+  // last visit is usually past its freshness and gates until the new one arrives).
+  // owner 2026-12-20: 「Today のデータ待ちを直す」.
+  const evidenceFailed = !decisionEvidence.loading && !!decisionEvidence.error
+    && !decisionEvidence.generatedAt && !decisionEvidence.subjects;
+  const evidencePending = evidenceFailed
+    || (decisionEvidence.loading && view.canonicalDecision.status === 'DATA_GATED');
   const comparison = useJapanMarketComparison(5);
   const signStudy = comparison.document?.forecast.signEventStudy;
   const { brief: editorialBrief } = useMarketBrief();
