@@ -39,7 +39,7 @@ def test_major_sq_and_holidays_are_named_in_japanese():
 
 def test_unpublished_macro_dates_are_a_gap_not_an_empty_calendar():
     result = cal.equity_event_calendar(now=datetime(2026, 12, 20, 0, 0, tzinfo=timezone.utc), horizon_days=45)
-    assert "jp_macro_schedule_not_published_beyond_2027-01-31" in result["gaps"]
+    assert "jp_macro_schedule_not_published_beyond_2027-01-31" in result["gaps"]  # 2月分は 12/24 に確かめた
     assert result["status"] == "PARTIAL"
     broken = cal.equity_event_calendar(now=NOW, macro_schedule={"schemaVersion": "x"})
     assert "jp_macro_schedule_unavailable" in broken["gaps"]
@@ -185,7 +185,7 @@ def test_2027_known_rows_do_not_expand_the_certified_coverage():
     rows, gaps = cal.macro_events(date(2027, 1, 1), date(2027, 3, 31), schedule)
     assert len(rows) == 10
     assert len({row['eventId'] for row in rows}) == 10
-    assert gaps == ['jp_macro_schedule_not_published_beyond_2027-01-31']
+    assert gaps == ['jp_macro_schedule_not_published_beyond_2027-02-28']
     gdp = [row for row in rows if row['kind'] == 'JP_GDP']
     assert {row['date'] for row in gdp} == {'2027-02-15', '2027-03-09'}
     assert all(row['source'] == 'https://www.esri.cao.go.jp/jp/sna/kouhyou/kouhyou_top.html' for row in gdp)
@@ -231,3 +231,22 @@ def test_broken_coverage_extension_never_widens_the_range():
         _, gaps = cal.macro_events(date(2027, 1, 1), date(2027, 1, 31),
                                    dict(schedule, coverageExtensions=[broken]))
         assert gaps == ['jp_macro_schedule_not_published_beyond_2026-12-31'], broken
+
+
+def test_february_2027_is_covered_after_the_december_check():
+    """2026-12-24: 12/18 から出ていた「一部の予定は公式日程未確認」を、2月分を公式の一覧で確かめて消す。"""
+    from datetime import datetime
+    checked = cal.equity_event_calendar(now=datetime.fromisoformat("2026-12-25T09:00:00+09:00"))
+    assert not [gap for gap in checked["gaps"] if gap.startswith("jp_macro_schedule")]
+    # 3月は毎月勤労統計の日付がまだ無い。45日先が3月に入る日からは、注意が正しく戻る。
+    later = cal.equity_event_calendar(now=datetime.fromisoformat("2027-01-15T09:00:00+09:00"))
+    assert "jp_macro_schedule_not_published_beyond_2027-02-28" in later["gaps"]
+
+
+def test_the_next_us_funding_deadline_is_listed():
+    """2026-12-12 に成立したつなぎ予算の期限は 2027-03-19。"""
+    import json
+    document = json.loads(cal.US_POLICY_DATES.read_text())
+    [event] = cal.us_policy_events(date(2026, 12, 12), date(2027, 3, 31), document)
+    assert (event["date"], event["kind"]) == ("2027-03-19", "US_FUNDING_DEADLINE")
+    assert event["source"].startswith("https://appropriations.house.gov/")

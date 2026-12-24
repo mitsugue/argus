@@ -1,6 +1,6 @@
 {
   "schemaVersion": "us-policy-dates-v1",
-  "checkedOn": "2026-10-03",
+  "checkedOn": "2026-12-24",
   "sourceNoteJa": "日付は公的な原本で確認したものだけを入れる。会社の決算日など、公式発表前のものは入れない。",
   "rows": [
     {
@@ -12,6 +12,16 @@
       "sourceRef": "https://www.congress.gov/crs-product/R49353",
       "sourceQuote": "Division A of the act—the Continuing Appropriations Act, 2027—provides continuing appropriations for FY2027 through December 11, 2026.",
       "sourceNoteJa": "議会調査局(CRS)の報告書 R49353。2027会計年度のつなぎ予算は2026年12月11日まで。"
+    },
+    {
+      "id": "us-funding-deadline-2027-03-19",
+      "kind": "US_FUNDING_DEADLINE",
+      "date": "2027-03-19",
+      "titleJa": "米国 つなぎ予算の期限(3月19日)",
+      "importance": "high",
+      "sourceRef": "https://appropriations.house.gov/news/press-releases/house-passes-bill-keep-government-open-enact-milcon-va-and-leg-branch",
+      "sourceQuote": "extends funding through March 19, 2027",
+      "sourceNoteJa": "下院歳出委員会の発表(2026-12-09)と法案の本文(前の期限を March 19, 2027 に置きかえる条文)。2026-12-12 に成立。"
     }
   ]
 }
