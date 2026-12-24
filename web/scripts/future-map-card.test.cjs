@@ -91,3 +91,15 @@ const onlyLong = renderToStaticMarkup(React.createElement(FutureMapView, { doc: 
 assert.ok(!onlyLong.includes('<table') && onlyLong.includes('今後1年 長い見方その1') && onlyLong.includes('いまここ')
   && !onlyLong.includes('すべて表示'));
 console.log('Future map card: first rows from いまここ, ended rows hidden, long views in one line PASS');
+
+// 2026-12-24: no priced point from today on -> one line with the last point's day; the chart is untouched.
+const point = (id, start, end) => row(id, '点', '谷', '底', { start, end, level: { low: 56900, high: 56900 } });
+const pointsHtml = (today, rows) => renderToStaticMarkup(React.createElement(FutureMapView,
+  { doc: { ...doc, today, rows }, nowMs: at('2026-12-24T01:00:00Z') }));
+const ended = [point('fm-line-y-1', '2026-12-06', '2026-12-12'), point('fm-line-y-2', '2026-12-13', '2026-12-19'), row('t', '1月', '文字だけ', '注意')];
+assert.ok(pointsHtml('2026-12-24', ended).includes('この先の値段の点はなし（最後は 12/16）'));
+assert.ok(!pointsHtml('2026-12-16', ended).includes('この先の値段の点はなし'), 'a point on today still counts');
+assert.ok(!pointsHtml('2026-12-24', [...ended, point('fm-line-y-3', '2026-12-28', '2027-01-03')]).includes('この先の値段の点はなし'));
+assert.ok(pointsHtml('2026-12-24', [ended[2]]).includes('この先の値段の点はなし</p>'));
+assert.ok(!html.includes('この先の値段の点はなし'));
+console.log('Future map card: no-future-points line PASS');
