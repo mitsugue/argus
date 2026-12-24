@@ -42123,8 +42123,39 @@ def _decision_evidence_history_row(symbol, market):
     return quote, provider
 
 
+def _decision_evidence_session_close_row(symbol, market, row, cutoff):
+    """The latest official close when the current value is only a delayed one.
+
+    2026-12-24 (owner): during the Tokyo session the Yahoo delayed value (about
+    15 minutes old) carries no daily authority, yet it was chosen before the
+    previous official close, which does. Every session without a real-time
+    value therefore left Today's decision in データ待ち. Returns (None, None) when
+    the given row must stay: it is live, it already belongs to the latest
+    completed session, or that session's close is not held.
+    """
+    if row.get("status") == "live":
+        return None, None
+    try:
+        latest = argus_market_clock.latest_completed_session_date(
+            argus_market_clock.JP_EQUITY,
+            datetime.fromisoformat(str(cutoff).replace("Z", "+00:00"))).isoformat()
+    except (argus_market_clock.CalendarUnavailableError, TypeError, ValueError):
+        return None, None
+    if str(row.get("sourceTimestamp") or "")[:10] == latest:
+        return None, None
+    close, provider = _decision_evidence_history_row(symbol, market)
+    if not isinstance(close, dict) or close.get("date") != latest:
+        return None, None
+    return close, provider
+
+
 def _decision_evidence_market_artifact(symbol, market, cutoff, build_identity):
     row, provider = _decision_evidence_watch_row(symbol, market)
+    if symbol == "N225" and isinstance(row, dict):
+        close, close_provider = _decision_evidence_session_close_row(
+            symbol, market, row, cutoff)
+        if close is not None:
+            row, provider = close, close_provider
     if not isinstance(row, dict):
         row, provider = _decision_evidence_history_row(symbol, market)
     if not isinstance(row, dict):
