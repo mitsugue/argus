@@ -4,9 +4,9 @@ const ts=require('typescript'),fs=require('node:fs'),vm=require('node:vm'),asser
 const React=require('react'),{renderToStaticMarkup}=require('react-dom/server');
 const req=(name)=> {
  if(name.endsWith('.css')) return {};
- if(name.startsWith('../../lib/')) {
+ if(name.startsWith('../../lib/')||name.startsWith('../domain/')) {
   const module={exports:{},require:req,Date,Number,Array};
-  vm.runInNewContext(ts.transpileModule(fs.readFileSync(`src/lib/${name.split('/').pop()}.ts`,'utf8'),{
+  vm.runInNewContext(ts.transpileModule(fs.readFileSync(`src/${name.replace(/^(\.\.\/)+/,'')}.ts`,'utf8'),{
    compilerOptions:{module:ts.ModuleKind.CommonJS}}).outputText,module);
   return module.exports;
  }
@@ -97,3 +97,7 @@ const breakingHtml=render({...base,marketPosition:{...position,themes:[...positi
 assert.ok(breakingHtml.includes('重大な速報の話題')&&breakingHtml.includes('新しい話題'));
 assert.ok(!breakingHtml.includes('7日間で重要なニュースが続いた話題'));
 assert.ok(emergingHtml.includes('3テーマ中 2件に更新'));
+
+// 2026-12-25: a next check the server names in English is shown in Japanese.
+{ const jolts=render({...base,marketPosition:{...position,themes:[theme({nextEvent:{title:'US JOLTS Job Openings',eventTimeUtc:'2027-01-05T15:00:00Z',eventCode:'JOLTS'}})]}});
+  assert.ok(jolts.includes('米求人件数(JOLTS)')&&!jolts.includes('Job Openings')); }

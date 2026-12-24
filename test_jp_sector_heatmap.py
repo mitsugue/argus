@@ -53,3 +53,15 @@ def test_delayed_same_day_observation_retained_without_current_color_or_relative
     q['1631']['sourceTimestamp'] = '2026-09-17T06:30:00Z'
     row = h.project(q, b, SECTORS, now=NOW)['rows'][0]
     assert row['periods']['1']['lastObservedReturnPct'] is None
+
+
+def test_before_the_open_the_last_session_stays_instead_of_an_empty_today():
+    q, b = data()
+    for hour in (15, 23):  # 00:00 and 08:00 JST on the next trading day
+        r = h.project(q, b, SECTORS, now=datetime(2026, 9, 17, hour, tzinfo=timezone.utc))
+        assert r['session']['session'] == 'PRE_MARKET'
+        assert r['targetDate'] == '2026-09-17' and not r['isToday']
+    q['1631'] = {**q['1631'], 'sourceTimestamp': '2026-09-17T06:30:00Z'}
+    b['1631']['2026-09-16'] = 88
+    row = h.project(q, b, SECTORS, now=datetime(2026, 9, 17, 15, tzinfo=timezone.utc))['rows'][0]
+    assert row['state'] == 'AVAILABLE' and row['periods']['1']['returnPct'] == 25

@@ -41,7 +41,7 @@ export function SectorHeatmap({internals}:{internals:unknown}){
     {loading&&<TriangleStepLoader label="読み込み中"/>}
     {error&&<p role="status">更新失敗・保存分</p>}
     {data&&<>
-      <p>{data.isToday?'当日':'休場・直近営業日'} {data.targetDate} · 遅延</p>
+      <p>{data.isToday?'当日':data.session?.session==='PRE_MARKET'?'前営業日':'休場・直近営業日'} {data.targetDate}{data.isToday?' · 遅延':''}</p>
       <div className="sector-heatmap__controls"><label>期間 <select value={period} onChange={e=>setPeriod(e.target.value)}><option value="1">1営業日</option><option value="5">5営業日</option><option value="20">20営業日</option></select></label>
         <label>比較 <select value={relative?'relative':'return'} onChange={e=>setRelative(e.target.value==='relative')}><option value="return">騰落率</option><option value="relative">TOPIX連動ETFとの差</option></select></label></div>
 

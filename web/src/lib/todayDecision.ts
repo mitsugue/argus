@@ -8,6 +8,7 @@
  * validated forecast; only the drop alert and the expected range were checked
  * out of sample (2003-2014 design, 2015-2026 report; see docs below).
  */
+import { eventTitleJa } from '../domain/eventTitleJa';
 import type { ComparisonPoint } from '../types/japanMarketComparison';
 import type { MarketBrief } from './marketBrief';
 
@@ -344,7 +345,7 @@ const EVENT_NAMES: Array<[RegExp, string]> = [
 /** "US Employment Situation（2026-10-02 21:30（日本時間））・D" → "米雇用統計 今夜21:30". */
 export function friendlyEventText(text: string, now = new Date()): string {
   const name = EVENT_NAMES.find(([re]) => re.test(text))?.[1]
-    ?? text.replace(/[（(].*$/, '').replace(/・D(-\d+)?$/, '').trim();
+    ?? eventTitleJa(null, text.replace(/[（(].*$/, '').replace(/・D(-\d+)?$/, '').trim());
   const m = /(\d{4})[-/](\d{1,2})[-/](\d{1,2})(?:\s+(\d{1,2}:\d{2}))?/.exec(text);
   if (!m) {
     const shortDate = /\b(\d{1,2}\/\d{1,2})(?:\s+(\d{1,2}:\d{2}))?/.exec(text);

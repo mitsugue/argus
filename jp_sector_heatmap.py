@@ -32,7 +32,9 @@ def project(quotes, histories, sectors, *, now=None, benchmark='1306', max_delay
         raise ValueError('timezone_required')
     session = clock.market_session(clock.JP_EQUITY, now)
     today = now.astimezone(ZoneInfo('Asia/Tokyo')).date()
-    target = today if session['isTradingDay'] else clock.latest_completed_session_date(clock.JP_EQUITY, now)
+    # Before the open there is no price of today yet, so the last session stays.
+    target = (today if session['isTradingDay'] and session['session'] != 'PRE_MARKET'
+              else clock.latest_completed_session_date(clock.JP_EQUITY, now))
     open_now = session['session'] in ('MORNING_SESSION', 'AFTERNOON_SESSION')
 
     anchors = {}

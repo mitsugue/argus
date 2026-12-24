@@ -18,7 +18,7 @@ from typing import Any, Dict, Mapping, Optional
 
 
 SCHEMA = "argus-v13-5-source-provenance-v1"
-PRODUCT_VERSION = "v13.9.50"
+PRODUCT_VERSION = "v13.9.51"
 ACCEPTED_V13_SOURCE = "32adf932bbcf10ff7e90a5d3c2ea5d7700d52143"
 ACCEPTED_V13_TREE = "be11f4d0b740654670b054c8cc97f44bb4d1ef61"
 CANONICAL_REMOTE = "https://github.com/mitsugue/argus.git"
@@ -234,7 +234,7 @@ REVIEWED_EXTENSION_BLOBS = {
     'docs/OWNER_ARTIFACT_PROTECTION.md': 'c380ea1bb6877182168cdf437987a0f8361a9fa0',
     'web/src/lib/pwaIdentity.ts': '07dae9d8750dbc85cfc2b004076b2cc5e29f1f57',
     'web/scripts/pwa-identity.test.mjs': 'c13231bd7ae66e55fe871a894a8323b93fc06a08',
-    'web/scripts/owner-today-https.mjs': 'f40c7bdb075da8abcb249cc00ae89d16c96cbb3a',
+    'web/scripts/owner-today-https.mjs': 'd5de1b91738831eed8eb91348283af7899d7d0cb',
     'web/scripts/owner-today-fixture.py': '435727b6703437a46c3ba1bf8fbb62a8cb2b7849',
     'web/scripts/owner-today-browser-preload.mjs': '860cd4ab1e75151d35e82939a30d1abb6c0a5b39',
     'web/scripts/owner-pwa-migration-acceptance.mjs': '7020efef03895e2df2360d64ebf279248e39307b',
@@ -288,12 +288,12 @@ REVIEWED_EXTENSION_BLOBS = {
     'jp_market_acquisition.py': 'e6fd4f551488e85aba47877161aff75cc0f3cee2',
     'ops/imports/README.md': '2ebbb60f1dadaa9171c5370ca0b56f962ff4ad07',
     'web/src/components/today/SectorHeatmap.css': 'df03c8879cd667ad4e580a9b4044222ab4940e2e',
-    'web/src/components/today/SectorHeatmap.tsx': '16e0f5570dba679f06624d62a3354022f79daa00',
+    'web/src/components/today/SectorHeatmap.tsx': 'a61f94540ce3331ff610f9b605a5c803c2d9615b',
     'test_jp_sector_heatmap_api.py': '4b93b1bd5fa1eed37baff43912b3a86cbd9f00e9',
     'test_jp_sector_heatmap_runtime.py': '3bb33a56d1305e1f5daac3e804f62ddb93099de7',
-    'test_jp_sector_heatmap.py': 'f8a0773084f02f1629f89a2d5b97284c3eb8e674',
+    'test_jp_sector_heatmap.py': '3b9b2f6426d02ea650e1a06a9514f7aac0614501',
     'jp_sector_heatmap_runtime.py': '8989bbfaf6a0c186c9f31ba761d2e2a4f72a1d9e',
-    'jp_sector_heatmap.py': '5a149728db22320a40a0e2d00d7ce3f95dc32035',
+    'jp_sector_heatmap.py': '8879e3be3361dc8db98d3ab279ba229580314a8f',
     'test_argus_material_translation.py': '82e51392f106147a83b6d50a4c8d22b221c6cd17',
     'test_argus_queue_v1152_backend.py': 'ec3d8c65c5b48755539e0dfdc0f93ccf6362cfb1',
     'test_argus_shared_bridge.py': 'd446357ac096b172b7ad9f6d4a691844821d9fff',
