@@ -69,6 +69,16 @@ export function firstRows(doc: FutureMapDoc): { lead: FutureMapRow[]; outlook: F
   return { lead: doc.rows.slice(nowIndex, nowIndex + 4), outlook: [] };
 }
 
+/** 値段の点は時期の真ん中の日に置く(チャートと同じ)。今日から先の点が1つも無い時だけ、
+ *  最後の点の日を一行で出す(2026-12-24 あなた・チャートは変えない)。 */
+export function noFuturePoints(doc: FutureMapDoc): string | null {
+  const days = doc.rows.filter(r => r.level)
+    .map(r => new Date((Date.parse(r.start) + Date.parse(r.end)) / 2).toISOString().slice(0, 10)).sort();
+  const last = days.at(-1);
+  if (!last) return 'この先の値段の点はなし';
+  return last >= doc.today ? null : `この先の値段の点はなし（最後は ${md(last)}）`;
+}
+
 export function FutureMapView({ doc, nowMs }: { doc: FutureMapDoc | null; nowMs?: number }) {
   const [open, setOpen] = useState(false);
   const [clock, setClock] = useState(() => Date.now());
@@ -87,6 +97,7 @@ export function FutureMapView({ doc, nowMs }: { doc: FutureMapDoc | null; nowMs?
   const hidden = doc.rows.length - lead.length - outlook.length;
   const goal = [...doc.rows].reverse().find(r => r.emphasis);
   const { position, nextAlert, nextBottom } = doc.status;
+  const noPoints = noFuturePoints(doc);
   return <section className="fm-card card" aria-label="FUTURE MAP" data-argus-contract="future-map-v1">
     <div className="fm-head"><b>FUTURE MAP</b>
       <span>外部の見立て{age.warning ? '' : ` ・ ${updateDate}更新`}</span>
@@ -105,6 +116,7 @@ export function FutureMapView({ doc, nowMs }: { doc: FutureMapDoc | null; nowMs?
         {row.periodLabel} {row.view}{row.isNow && <small className="fm-here">いまここ</small>}</span>)}</p>}
     {hidden > 0 && <button type="button" className="fm-more" aria-expanded={open} onClick={() => setOpen(v => !v)}>
       {open ? '閉じる' : `すべて表示（残り${hidden}件${goal ? `・${goal.periodLabel} ${goal.view.split('。')[0]}まで` : ''}）`}</button>}
+    {noPoints && <p className="fm-foot" data-argus-contract="future-map-no-future-points">{noPoints}</p>}
     <p className="fm-foot">●＝同じ見立ての数 ・ {doc.record.scored > 0
       ? `答え合わせ: ${doc.record.scored}件中${doc.record.reached}件到達${doc.record.scored < 10 ? '（件数不足）' : ''}` : '答え合わせ: 0件（まだ成績なし）'}</p>
     {doc.scoring?.status === 'FAILED' && <p role="status" className="fm-foot">答え合わせ: 更新失敗・前回分</p>}
