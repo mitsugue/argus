@@ -42700,6 +42700,8 @@ def _jp_index_proxy_restore():
             for key in ("weightsSha256", "weightsAsOf", "factors", "history", "memberCloses"):
                 if key in saved:
                     _JP_INDEX_PROXY[key] = saved[key]
+            _JP_INDEX_PROXY["factorsRestored"] = bool(
+                (saved.get("factors") or {}).get("factors") and saved.get("weightsAsOf") and saved.get("weightsSha256"))
     except Exception as exc:
         _JP_INDEX_PROXY["lastError"] = type(exc).__name__
         _JP_INDEX_PROXY["lastErrorReason"] = "restore_failed"
@@ -43117,6 +43119,13 @@ def _jp_index_proxy_warm(nikkei_rows):
         if not _JP_INDEX_PROXY["restoreAttempted"]:
             _jp_index_proxy_restore()
         table, sha_or_reason = _jp_index_proxy_weights()
+        if table is None and _JP_INDEX_PROXY.get("factorsRestored"):
+            # 2026-12-25: the move to the Mac left the weight file behind, and
+            # this lane (with the dividend and earnings reads after it) stopped
+            # on 2026-11-14. Factors already derived from a table need no file,
+            # so the saved ones continue under the table's own date and digest.
+            table, sha_or_reason = {"asOf": _JP_INDEX_PROXY["weightsAsOf"]}, _JP_INDEX_PROXY["weightsSha256"]
+            _JP_INDEX_PROXY["weightFileFound"] = "saved_factors"
         if table is None:
             _JP_INDEX_PROXY.update(status="NOT_CONFIGURED", lastErrorReason=sha_or_reason)
             return
