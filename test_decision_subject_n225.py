@@ -9,6 +9,7 @@ from datetime import datetime, timedelta, timezone
 
 import argus_market_clock
 import argus_market_data_truth
+import argus_single_decision
 import scanner
 
 
@@ -144,3 +145,43 @@ def test_the_live_quote_times_reach_the_screen_as_whole_seconds(monkeypatch):
     truth = entry["marketTruth"]
     assert truth["status"] == "AVAILABLE"
     assert whole.match(truth["observedAt"]) and whole.match(truth["knownAt"])
+
+
+# 2026-12-24 (owner 「Claudeが直す」): during the session only a delayed value
+# exists while Tachibana is stopped; the judgment then uses the latest official
+# close instead of waiting for data.
+SESSION_NOW = datetime(2026, 12, 24, 5, 0, 51, tzinfo=timezone.utc)   # 14:00 JST, Thursday
+
+
+def _delayed_session(monkeypatch, closes, *, traded="2026-12-24T04:44:00Z", realtime=False):
+    monkeypatch.setattr(scanner.argus_index_live, "current_quote_safe", lambda: {
+        "status": "AVAILABLE", "quote": {"price": 60542.0, "changePct": 0.6, "realtime": realtime,
+                                         "tradedAt": traded, "receivedAt": "2026-12-24T05:00:30Z"}})
+    monkeypatch.setattr(scanner, "_verified_snapshot_closes", lambda symbol: [])
+    monkeypatch.setattr(scanner, "_chart_history_cached", lambda symbol, market: closes)
+    artifact, reason = scanner._decision_evidence_market_artifact(
+        "N225", "JP", _iso(SESSION_NOW), "a" * 40)
+    assert reason is None
+    references = argus_single_decision.canonical_artifact_references(
+        subject={"kind": "ASSET", "instrumentId": "N225", "market": "JP", "horizon": "FIVE_DAY"},
+        cutoff=_iso(SESSION_NOW), market_truth_artifact=artifact)
+    return references["marketTruth"]
+
+
+CLOSES = [{"date": "2026-12-22", "close": 61013.0}, {"date": "2026-12-23", "close": 60196.0}]
+
+
+def test_a_delayed_session_value_yields_to_the_latest_official_close(monkeypatch):
+    truth = _delayed_session(monkeypatch, CLOSES)
+    assert truth["status"] == "AVAILABLE"
+    assert truth["observedAt"] == "2026-12-23T06:30:00Z"
+
+
+def test_an_older_close_never_replaces_the_delayed_value(monkeypatch):
+    truth = _delayed_session(monkeypatch, CLOSES[:1])
+    assert truth["status"] == "STALE"
+
+
+def test_a_live_session_value_still_comes_first(monkeypatch):
+    truth = _delayed_session(monkeypatch, CLOSES, traded="2026-12-24T05:00:00Z", realtime=True)
+    assert truth["status"] == "AVAILABLE" and truth["observedAt"] == "2026-12-24T05:00:00Z"
