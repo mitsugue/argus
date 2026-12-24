@@ -182,6 +182,8 @@ export interface ArgusTodayInput {
   now: Date;
   selectionMode: MarketSelectionMode;
   calendar?: Record<string, MarketCalendarState> | null;
+  /** Last received exchange calendar, for the session labels only. */
+  sessionCalendar?: Record<string, MarketCalendarState> | null;
   dataQuality: DataQuality;
   /**
    * v13.5.54: WHY the data is partial, as a closed vocabulary of ARGUS-side
@@ -285,8 +287,16 @@ export function quoteDisplayLabel(state: string): string {
   return '終値';
 }
 
+/** A session label stays true until the instant the server said it can change,
+ * even while a newer ledger is loading. It never grants decision authority. */
+function labelCalendarState(input: ArgusTodayInput, market: ArgusMarket): MarketCalendarState | undefined {
+  const state = (input.sessionCalendar ?? input.calendar)?.[market];
+  const validUntil = Date.parse(state?.sessionValidUntil ?? '');
+  return state && input.now.getTime() < validUntil ? state : undefined;
+}
+
 function sessionLabel(market: ArgusMarket, state?: MarketCalendarState): string {
-  if (!state) return `${market} CLOSED`;
+  if (!state) return `${market} 確認中`;
   if (!state.isTradingDay) return `${market} HOLIDAY`;
   const labels: Record<string, string> = market === 'JP'
     ? { PRE_MARKET: 'JP PRE', MORNING_SESSION: 'JP OPEN', LUNCH_BREAK: 'JP LUNCH',
@@ -420,6 +430,7 @@ export function buildArgusTodayView(input: ArgusTodayInput): ArgusTodayView {
       short: 'HIGH', macro: 'MEDIUM', replay: projection ? 'HIGH' : 'LOW' }
     : { overall: 'MEDIUM' as const, price: 'HIGH', breadth: 'MEDIUM', flow: 'LOW',
       short: 'NONE', macro: 'HIGH', replay: projection ? 'HIGH' : 'LOW' };
+  const labelJP = labelCalendarState(input, 'JP'), labelUS = labelCalendarState(input, 'US');
   // The fixed bar is a calendar reference, independent of legacy action labels.
   const footerEvent = nextEvent ? nextEventContext(nextEvent, input.now) : null;
   const footerText = footerEvent
@@ -428,14 +439,14 @@ export function buildArgusTodayView(input: ArgusTodayInput): ArgusTodayView {
   return {
     selectedMarket, selectionMode: input.selectionMode,
     sessionLamps: [
-      { key: 'JP', label: sessionLabel('JP', calendar?.JP),
+      { key: 'JP', label: sessionLabel('JP', labelJP),
         active: !!calendar?.JP?.isTradingDay && OPEN_JP.has(calendar.JP.session),
-        tone: calendar?.JP?.isTradingDay && OPEN_JP.has(calendar.JP.session) ? 'open'
-          : calendar?.JP?.isTradingDay && ['PRE_MARKET', 'LUNCH_BREAK'].includes(calendar.JP.session) ? 'standby' : 'closed' },
-      { key: 'US', label: sessionLabel('US', calendar?.US),
+        tone: labelJP?.isTradingDay && OPEN_JP.has(labelJP.session) ? 'open'
+          : labelJP?.isTradingDay && ['PRE_MARKET', 'LUNCH_BREAK'].includes(labelJP.session) ? 'standby' : 'closed' },
+      { key: 'US', label: sessionLabel('US', labelUS),
         active: !!calendar?.US?.isTradingDay && calendar.US.session === 'REGULAR',
-        tone: calendar?.US?.isTradingDay && calendar.US.session === 'REGULAR' ? 'open'
-          : calendar?.US?.isTradingDay && ['PRE_MARKET', 'AFTER_HOURS'].includes(calendar.US.session) ? 'standby' : 'closed' },
+        tone: labelUS?.isTradingDay && labelUS.session === 'REGULAR' ? 'open'
+          : labelUS?.isTradingDay && ['PRE_MARKET', 'AFTER_HOURS'].includes(labelUS.session) ? 'standby' : 'closed' },
       { key: 'FX', label: 'FX 24H', active: true, tone: 'open' },
       { key: 'CRYPTO', label: 'CRYPTO 24H', active: true, tone: 'open' },
     ],

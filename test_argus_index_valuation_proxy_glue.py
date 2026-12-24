@@ -140,6 +140,26 @@ def test_without_the_weight_file_nothing_is_fetched(lane, monkeypatch):
     assert scanner._jp_index_proxy_row("2026-09-03T00:00:00Z") is None
 
 
+def test_saved_factors_continue_when_the_weight_file_is_gone(lane, monkeypatch):
+    # 2026-12-25: the file did not move to the Mac and every session after
+    # 2026-11-13 was silently skipped, with the dividend reads behind it.
+    dividends = []
+    monkeypatch.setattr(scanner, "_jp_dividend_warm", dividends.append)
+    scanner._jp_index_proxy_warm(lane["rows"][:1])
+    state, digest = lane["state"], lane["state"]["weightsSha256"]
+    assert sorted(state["history"]) == ["2026-09-01"]
+    monkeypatch.delenv(scanner._NK225_WEIGHT_CSV_ENV)
+    state.update(factors=None, history={}, weightsSha256=None, weightsAsOf=None, restoreAttempted=False)
+    lane["calls"].clear()
+    scanner._jp_index_proxy_warm(lane["rows"])  # a restart: everything comes back from the saved file
+    assert state["status"] == "AVAILABLE" and state["weightFileFound"] == "saved_factors"
+    assert sorted(state["history"]) == ["2026-09-01", "2026-09-02"]
+    assert state["weightsAsOf"] == "2026-08-31" and state["weightsSha256"] == digest
+    assert "2026-09-02" in state["memberCloses"]
+    assert len(dividends) == 2
+    assert {params["date"] for _, params in lane["calls"]} == {"2026-09-02"}
+
+
 def test_code_keys_fold_the_check_digit_and_keep_alphanumerics():
     assert scanner._nk225_code_key("72030") == "7203"
     assert scanner._nk225_code_key("285A0") == "285A"

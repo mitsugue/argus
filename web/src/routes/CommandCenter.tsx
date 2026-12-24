@@ -211,6 +211,7 @@ export const CommandCenter: React.FC<Props> = ({ onNavigate, onNavigateToAsset, 
   const decisionCalendar = !marketLedger.error && !marketLedger.loading
     && !marketLedger.sessionExpired
     ? marketLedger.ledger?.phase3?.calendar ?? null : null;
+  const sessionCalendar = marketLedger.ledger?.phase3?.calendar ?? null;
   const effectiveMarket = 'JP' as const;
   const selectedSymbol = selectedInstrument[effectiveMarket];
   const selectedDefinition = marketInstrument(selectedSymbol)!;
@@ -524,7 +525,7 @@ export const CommandCenter: React.FC<Props> = ({ onNavigate, onNavigateToAsset, 
     const now = new Date(calendarNow);
     return buildArgusTodayView({
       now, selectionMode: marketMode,
-      calendar: decisionCalendar,
+      calendar: decisionCalendar, sessionCalendar,
       dataQuality, dataQualityReasonCodes, dataQualityDetailLinesJa, dataQualityNotes,
       globalRisk: overlay.globalRegime,
       factors: { JP: jpFactors, US: usFactors },
@@ -556,7 +557,7 @@ export const CommandCenter: React.FC<Props> = ({ onNavigate, onNavigateToAsset, 
     headline.document, marketNews.data,
     selectedChart.data, sp500Index.data,
     marketNews.lastChecked, marketNews.failureClass,
-    selectedInstrument, decisionInstrument, effectiveMarket, selectedChart.decisionData, decisionCalendar,
+    selectedInstrument, decisionInstrument, effectiveMarket, selectedChart.decisionData, decisionCalendar, sessionCalendar,
     sdaBySymbol, calendarNow]);
 
   // Which canonical source feeds the visible projection right now.

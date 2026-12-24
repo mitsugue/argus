@@ -89,7 +89,10 @@ const usHtml = render({market:'US', target:usTarget, currentPrice:120,
   supply:{...supply, market:'US', supplyDemandRank:'B', conditionJa:'大口買い越し'}});
 for (const fact of ['$150', '現在値比 +25.0%', '大口買い越し', '実測大口フロー']) assert.ok(usHtml.includes(fact), fact);
 for (const fact of ['買い残', 'かなり重い', '日証金']) assert.ok(!usHtml.includes(fact), fact);
-assert.ok(render({market:'US', target:undefined, supply:undefined}).includes('実測フロー未取得'));
+// Order-size flow is no longer collected: a US card without it shows no supply row at all.
+const usBare = render({market:'US', target:undefined, supply:undefined});
+for (const fact of ['需給', 'データ待ち', '実測']) assert.ok(!usBare.includes(fact), fact);
+assert.ok(render({market:'JP', target:undefined, supply:undefined}).includes('データ待ち'));
 const {fmtPrice} = require('../src/components/assetDesk/deskFormat.ts');
 assert.equal(fmtPrice('US', 1234.5), '$1,234.50');
 assert.equal(fmtPrice('US', Infinity), '—');

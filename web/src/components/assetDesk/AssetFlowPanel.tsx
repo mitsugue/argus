@@ -44,9 +44,9 @@ export const AssetFlowPanel: React.FC<{ d: DeskCardData }> = ({ d }) => {
           </p>
           {d.asset.market !== 'US' && <p className="ad-detail-note">逆日歩 未取得</p>}
         </div>
-      ) : (
+      ) : isUS ? null : (
         <p className="uac-next" style={{ margin: '0 0 4px', color: 'var(--text-faint)' }}>
-          {d.asset.market === 'US' ? '実測フロー未取得' : '需給データ未取得'}
+          需給データ未取得
         </p>
       )}
       {flow != null && (

@@ -26,13 +26,15 @@ export const AssetOutlookSummary: React.FC<{
           ? '取得未確認' : targetStatus === 'NO_TARGET' ? '取得元に目標値なし' : '未取得'}</span>}
     </span>
     {target && <span className="ad-outlook__source">平均 · {target.analysts}人 · {outlookDay(target.fetchedAt)}取得{saved ? ' · 更新未確認・保存値' : ''}</span>}
+    {(market === 'JP' || availableRank) && <>
     <span className="ad-outlook__line" data-supply-summary="true">
       <span>需給</span><strong style={{ color: RANK_TONE[supply?.supplyDemandRank ?? 'Unknown'] }}>
         {availableRank && supply ? `${staleSupply ? '保存評価 ' : ''}${supply.supplyDemandRank} · ${supply.conditionJa}` : 'データ待ち'}</strong>
       {market === 'JP' && availableRank && supply && supply.supplyDemandLevel && supply.supplyDemandLevel !== 'unknown'
         && <span>買い残 {supply.levelJa}</span>}
     </span>
-    <span className="ad-outlook__source">{market === 'US' ? availableRank ? '実測大口フロー' : '実測フロー未取得' : supplyDates || '信用残・日証金 未取得'}
+    <span className="ad-outlook__source">{market === 'US' ? '実測大口フロー' : supplyDates || '信用残・日証金 未取得'}
       {staleSupply ? ' · 保存値' : market === 'JP' && supplyDates && (!dates?.weeklyMargin || !dates?.jsfDaily) ? ' · 一部未取得' : ''}</span>
+    </>}
   </span>;
 };

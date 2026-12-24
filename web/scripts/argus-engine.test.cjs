@@ -97,6 +97,30 @@ check('holiday sessions never become open',
     calendar: { JP: state('JP', 'HOLIDAY_CLOSED', false) }, canonicalDecision: canonical() })
     .sessionLamps.find((row) => row.key === 'JP').active === false);
 
+{
+  const lamp = (extra) => buildArgusTodayView({ now, selectionMode: 'JP', dataQuality: 'LIVE',
+    canonicalDecision: canonical(), ...extra }).sessionLamps.find((row) => row.key === 'US');
+  const at = (minutes) => new Date(now.getTime() + minutes * 60_000).toISOString();
+  const open = { ...state('US', 'REGULAR'), sessionObservedAt: at(-40), sessionValidUntil: at(60) };
+  const kept = lamp({ calendar: null, sessionCalendar: { US: open } });
+  check('an open market is not called closed while the ledger reloads',
+    kept.label === 'US OPEN' && kept.tone === 'open' && kept.active === false);
+  check('an expired session label is unknown, never closed',
+    lamp({ calendar: null, sessionCalendar: { US: { ...open, sessionValidUntil: at(-1) } } }).label === 'US 確認中');
+}
+
+{
+  const { buildItem: buildAPItem } = require(path.join(root, 'src/domain/actionPriority.ts'));
+  const base = { symbol: '1001', market: 'JP', assetName: '検査用', isHeld: false, sdRank: 'A',
+    sdCondition: 'good', eventPending: false, regimeRiskOff: false, changePct: 0 };
+  const flowOnly = buildAPItem({ ...base, dataMissing: ['フロー未取得'] });
+  const price = buildAPItem({ ...base, dataMissing: ['フロー未取得', '現在価格未確認'] });
+  check('flow that is no longer collected is not shown as awaited data, and still withholds add labels',
+    flowOnly.category === 'data_missing' && flowOnly.actionLabel === 'UNKNOWN'
+    && !/フロー|不足/.test(flowOnly.titleJa + flowOnly.whyJa));
+  check('a genuinely missing price is still named', price.whyJa.includes('現在価格未確認') && !price.whyJa.includes('フロー'));
+}
+
 const bars = Array.from({ length: 25 }, (_, index) => ({
   date: `2026-06-${String(index + 1).padStart(2, '0')}`, open: 100 + index,
   high: 102 + index, low: 99 + index, close: 100 + index, volume: 1000, atr14: 2,

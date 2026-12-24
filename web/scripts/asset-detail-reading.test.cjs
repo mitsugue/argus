@@ -57,4 +57,4 @@ const usFlow=render(AssetFlowPanel,{asset:{symbol:'MU',market:'US'},genre:'us',s
 for(const text of ['信用倍率 6.00倍','日証金の貸借倍率','信用残 10/2週','日証金 10/6','信用買い残','前週差'])assert.ok(!usFlow.includes(text),text);
 assert.ok(usFlow.includes('出来高 120,000'));
 const wrongMarket=render(AssetFlowPanel,{asset:{symbol:'MU',market:'US'},genre:'us',sdg:{...d.sdg,market:'JP'}});
-assert.ok(wrongMarket.includes('実測フロー未取得')&&!wrongMarket.includes('信用残高を参照しています'));
+assert.ok(!wrongMarket.includes('未取得')&&!wrongMarket.includes('信用残高を参照しています'));

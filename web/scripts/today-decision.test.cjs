@@ -439,3 +439,5 @@ console.log('自分の銘柄の保留は日本語の短い表示・判断は変�
   stripLive = { quote: null, futures: null };
   console.log('基準日=100 の比較でも日経平均は円で出す PASS');
 }
+assert.equal(d.friendlyEventText('US JOLTS Job Openings'), '米求人件数(JOLTS)');
+console.log('市場の現在位置の予定も日本語で出す PASS');

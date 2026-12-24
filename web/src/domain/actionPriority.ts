@@ -185,6 +185,9 @@ export function buildItem(i: APInputs): APItem {
   };
 }
 
+/** Internal reason only; never shown as data the owner should wait for. */
+export const FLOW_NOT_COLLECTED = 'フロー未取得';
+
 function texts(rank: PriorityRank, category: string, i: APInputs,
   sdRank: string, sdCond: string, missing: string[]) {
   const name = i.assetName || i.symbol;
@@ -222,12 +225,22 @@ function texts(rank: PriorityRank, category: string, i: APInputs,
       check: '翌営業日の継続性(出来高を伴うか)を確認',
       change: '需給・フロー・イベントのいずれかが悪化すれば見送りへ',
     };
-    case 'data_missing': return {
+    case 'data_missing': {
+      // The bridge no longer sends order-size flow. It still withholds add-side
+      // labels, but it is not something that arrives if the owner waits.
+      const awaited = missing.filter((item) => item !== FLOW_NOT_COLLECTED);
+      if (!awaited.length) return {
+        title: `様子見：${heldJa}${name}`,
+        why: '価格と需給だけでは、買い増しの候補にしません。',
+        check: '価格と需給の次の更新を確認',
+        change: '需給の悪化やイベントの接近で優先度が変わります',
+      };
+      return {
       title: `データ確認：${heldJa}${name}`,
-      why: `判定に必要なデータが不足しています(${missing.slice(0, 2).join(' / ')})。`,
+      why: `判定に必要なデータが不足しています(${awaited.slice(0, 2).join(' / ')})。`,
       check: 'データ更新後(平日の巡回)に再確認',
       change: 'データ取得後に通常の優先度判定に戻ります',
-    };
+    }; }
     case 'supply_demand_watch': case 'flow_watch': return {
       title: `需給/フロー注意：${name}`,
       why: `${sdRank ? `需給ランク${sdRank}` : 'フロー'}に注意信号が出ています。`,
