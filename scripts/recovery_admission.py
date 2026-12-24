@@ -102,7 +102,7 @@ EXPECTED_DUAL_SCOPE_RECOVERY_PAYLOAD_DIFF_SHA256 = (
 )
 
 EXPECTED_RECOVERY_PAYLOAD_DIFF_SHA256 = (
-    "173d7623b603493a6f4d0335d1b41180b0dea0536aa08f03fa7c657d662cc6ff"
+    "dad82e7230a19e401dae9ca0b05f6caab0c8c01475e1752e3576ce5ca916f0c8"
 )
 
 # This owner-authorized staged analysis delivery pins BOTH implementation diffs. A paired
