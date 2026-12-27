@@ -106,6 +106,19 @@ def uncalibrated_valuation_history(rows, eps_records, morning, *, now_iso):
     return {**history, 'beforeManualCalibration': True} if history else None
 
 
+def owner_calibrated_eps(eps_records, morning):
+    """朝の地図と同じ日の推計に手入力の補正がかかっていれば、その補正後の値(2026-12-28)。
+
+    過去の線だけに補正がかかり、今日の線が補正前へ戻っていた。朝の事前記録そのものは変えない。
+    """
+    record = eps_records.get((morning or {}).get('epsDate'))
+    if (isinstance(record, dict) and record.get('manualCalibration') is True
+            and record.get('basis') == levels.EPS_BASIS and levels.estimate_input_usable(record)
+            and _number(record.get('eps'))):
+        return record['eps']
+    return None
+
+
 def closing_map(bars, eps_records, morning, *, now_iso):
     """現在表示の投影。朝の事前記録を変更せず、新しい終値を先に出す。"""
     now = datetime.fromisoformat(now_iso.replace('Z', '+00:00'))
@@ -115,7 +128,10 @@ def closing_map(bars, eps_records, morning, *, now_iso):
     previous = str(morning.get('previousSession') or '')
     # Once tomorrow's fixed map exists, today's closing display still uses
     # today's date. The immutable next-morning record is kept separately.
+    # That record holds the uncalibrated estimate, so an owner view with a
+    # calibration keeps this projection until the next close as well.
     if last['date'] < previous or (last['date'] == previous
+            and owner_calibrated_eps(eps_records, morning) is None
             and last['date'] != now.astimezone(timezone(timedelta(hours=9))).date().isoformat()):
         return None
     known = {}
@@ -168,6 +184,12 @@ def snapshot(rows, eps_records, morning, candidates, *, now_iso):
         points.append({'date': bar['date'], 'close': round(bar['close'], 2),
                        'eps': eps.get(previous), 'epsDate': previous if previous in eps else None})
     # 朝の地図と同じ固定値。過去のEPSの代わりには使わない。
+    # 手入力の補正中は、今日の線も過去の線と同じ補正後の値にそろえる。
+    # 候補の目標は採点と同じ補正前の朝の値のまま動かさない。
+    recorded_eps = (morning or {}).get('eps')
+    calibrated = owner_calibrated_eps(eps_records, morning)
+    if calibrated is not None:
+        morning = {**morning, 'eps': calibrated}
     current = None
     if morning and morning.get('morningOf') <= today_s and _number(morning.get('eps')):
         current = {k: morning.get(k) for k in ('morningOf', 'eps', 'epsDate', 'previousClose', 'previousSession', 'atr14')}
@@ -184,7 +206,7 @@ def snapshot(rows, eps_records, morning, candidates, *, now_iso):
         multiple = (record.get('target') or {}).get('multiple')
         if moving:
             if not current or not _number(multiple): continue
-            target = round(current['eps'] * multiple, 2)
+            target = round(recorded_eps * multiple, 2)
         if not _number(target) or not _number(stop): continue
         entry = record.get('entryDate')
         try: deadline = (record.get('deadline') or {}).get('bd20') or _deadline(entry)

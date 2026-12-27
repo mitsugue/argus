@@ -220,3 +220,37 @@ def test_owner_reply_during_calibration_keeps_the_marked_uncalibrated_comparison
     assert public['manualCalibration']['enabled'] and public['chart']['displayMap']['eps'] == 4400
     history = public['chart']['valuationHistory']
     assert history['beforeManualCalibration'] is True and history['median'] == 17 and history['count'] == 1
+
+
+def test_calibration_reaches_todays_line_overnight_without_touching_the_morning_record():
+    # 2026-12-28: past lines were calibrated while today's line fell back to the saved uncalibrated value.
+    from copy import deepcopy
+    rows, raw, calibrated, _ = _calibration_fixture()
+    raw, calibrated = ({**r, 'date': '2026-10-06', 'recordedAt': '2026-10-06T07:00:00Z'} for r in (raw, calibrated))
+    morning = levels.morning_map('2026-10-07', rows, {'2026-10-06': 4000},
+                                 eps_records={'2026-10-06': raw}, created_at='2026-10-06T09:00:00Z')
+    saved = deepcopy(morning)
+    record = {'recordId': 'c1', 'candidate': 'S2', 'entryDate': '2026-10-05',
+              'target': {'kind': 'PER_LINE', 'multiple': 15, 'nikkei': 60000},
+              'stop': {'nikkei': 72000}, 'result': {'outcome': 'open'}}
+    for now in ('2026-10-06T17:27:00Z', '2026-10-07T04:00:00Z'):   # 翌日の未明と取引中
+        plain = chart.snapshot(rows, {'2026-10-06': raw}, morning, [record], now_iso=now)
+        assert plain['current']['eps'] == 4000 and plain['displayMap'] is None
+        owner = chart.snapshot(rows, {'2026-10-06': calibrated}, morning, [record], now_iso=now)
+        assert owner['current']['eps'] == 4400
+        assert owner['displayMap']['eps'] == 4400 and owner['displayMap']['asOf'] == '2026-10-06'
+        assert owner['displayMap']['displayOnly'] is True and owner['displayMap']['valuationPending'] is False
+        assert [(r['multiple'], r['price']) for r in owner['nearest']] == [(16, 70400), (15, 66000)]
+        assert owner['candidates'] == plain['candidates'] and owner['candidates'][0]['target'] == 60000
+    assert morning == saved
+
+
+def test_only_a_marked_usable_same_day_estimate_changes_todays_line():
+    rows, raw, calibrated, _ = _calibration_fixture()
+    morning = {'epsDate': '2026-10-05', 'eps': 4000}
+    assert chart.owner_calibrated_eps({'2026-10-05': calibrated}, morning) == 4400
+    assert chart.owner_calibrated_eps({'2026-10-05': raw}, morning) is None
+    assert chart.owner_calibrated_eps({'2026-10-06': calibrated}, morning) is None
+    broken = {**calibrated, 'coverage': {'members': 225, 'missingMarketCap': 200}}
+    assert chart.owner_calibrated_eps({'2026-10-05': broken}, morning) is None
+    assert chart.owner_calibrated_eps({}, None) is None
