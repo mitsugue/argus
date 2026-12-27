@@ -2,12 +2,13 @@ import React, { useEffect, useRef, useState } from 'react';
 import { useJapanMarketComparison } from '../../hooks/useJapanMarketComparison';
 import { useFutureMap, type FutureMapDoc } from '../../hooks/useFutureMap';
 import { MaterialReactionLine, NoAnalogLine } from './MaterialReactionLine';
-import { displayedChartValuation, researchViewport, zoomResearchViewport, dayNumber, externalPoints, externalLines, isYellowLine, externalPeriods, perSegments, validResearchChart,
+import { displayedChartValuation, researchViewport, zoomResearchViewport, dayNumber, externalPoints, externalLines, isYellowLine, externalPeriods, externalPriceNotes, perSegments, validResearchChart,
   labelLayout, textBox, textWidth, type Box, type ResearchChart, type Segment } from '../../lib/researchChart';
 import './NikkeiResearchChart.css';
 
 const yen = (v: number) => Math.round(v).toLocaleString('ja-JP');
 const md = (date: string) => `${Number(date.slice(5, 7))}/${Number(date.slice(8, 10))}`;
+const notePrice = (n: { low: number; high: number }) => n.high > n.low ? `${yen(n.low)}〜${yen(n.high)}円` : `${yen(n.low)}円`;
 const multiples = [15, 16, 17, 18, 19, 20, 21];
 const LANE = 19;
 type Label = { key: string; className: string; x: number; y: number; anchor: 'start' | 'middle' | 'end'; text: string; leader?: Segment };
@@ -30,6 +31,7 @@ export function NikkeiResearchChartView({ chart, future, hasPriceScale=true }: {
   }, []);
   const external = externalPoints(future, chart);
   const periods = externalPeriods(future, chart);
+  const notes = externalPriceNotes(future, chart);
   const last = chart.points.at(-1);
   const valuation = displayedChartValuation(chart);
   const window = researchViewport(chart, (viewport.end - viewport.start) / 86400_000, (viewport.start + viewport.end) / 2);
@@ -37,6 +39,7 @@ export function NikkeiResearchChartView({ chart, future, hasPriceScale=true }: {
   const inWindow = (date: string) => dayNumber(date) >= window.start && dayNumber(date) <= window.end;
   const visiblePoints = chart.points.filter(p => inWindow(p.date));
   const visibleExternal = external.filter(p => p.at >= window.start && p.at <= window.end);
+  const visibleNotes = notes.filter(n => n.drawn && n.to >= window.start && n.from <= window.end);
   const prices = visiblePoints.map(p => p.close);
   if (last) prices.push(last.close);
   const segments = multiples.map(multiple => ({ multiple, segments: perSegments(chart, multiple) }));
@@ -46,6 +49,7 @@ export function NikkeiResearchChartView({ chart, future, hasPriceScale=true }: {
     prices.push(valuation.eps * Math.floor(ratio), valuation.eps * Math.ceil(ratio));
   }
   if (layers.external) visibleExternal.forEach(p => prices.push(p.low, p.high));
+  if (layers.external) visibleNotes.forEach(n => prices.push(n.low, n.high));
   if (layers.candidates) chart.candidates.forEach(p => prices.push(p.target, p.stop));
   if (!prices.length) return <p role="status">日経平均の価格履歴を準備しています。</p>;
   const low = Math.min(...prices) * .97, high = Math.max(...prices) * 1.03;
@@ -91,6 +95,7 @@ export function NikkeiResearchChartView({ chart, future, hasPriceScale=true }: {
     ...polyline(chart.points.map(p => ({ x: x(dayNumber(p.date)), y: y(p.close) }))),
     ...(layers.candidates ? chart.candidates.flatMap(c => [c.target, c.stop].map(v => line(x(dayNumber(c.start)), y(v), x(dayNumber(c.end)), y(v), true))) : []),
     ...(layers.external ? externalLines(external).flatMap(l => polyline(l.points.map(p => ({ x: x(p.at), y: y(p.value) })))) : []),
+    ...(layers.external ? visibleNotes.flatMap(n => [...new Set([n.low, n.high])].map(v => line(x(n.from), y(v), Math.max(x(n.from) + 4, x(n.to)), y(v), true))) : []),
   ];
   const dot = (cx: number, cy: number, r: number): Box => ({ x1: cx - r, y1: cy - r, x2: cx + r, y2: cy + r });
   const marks: Box[] = [
@@ -142,6 +147,13 @@ export function NikkeiResearchChartView({ chart, future, hasPriceScale=true }: {
     const n = external.indexOf(point) + 1;
     if (!placePointLabel(point, `${n} · ${yen(point.value)}円`)) placePointLabel(point, String(n));
   }
+  // 話に出た価格は、線のすぐ上か下、または右に書く。入らない時は金額だけ、それも無理なら省く(下の一覧にもある)。
+  if (layers.external) visibleNotes.forEach(n => {
+    const xa = clampX(n.from), xb = Math.max(xa + 4, clampX(n.to)), above = y(n.high) - 5, below = y(n.low) + 14, side = y((n.low + n.high) / 2) + 3.5;
+    const spots: Spot[] = [[xb + 4, side, 'start'], [xa, above, 'start'], [xa, below, 'start'], [xb, above, 'end'], [xb, below, 'end'], [xa - 4, side, 'end']];
+    for (let lx = xa + 16; lx < xb; lx += 16) spots.push([lx, above, 'start'], [lx, below, 'start']);
+    if (!tryPlace(`note-${n.id}`, 'nr-note-label', `${notePrice(n)} ${n.label}`, spots)) tryPlace(`note-${n.id}`, 'nr-note-label', notePrice(n), spots);
+  });
   if (close) {
     const text = `${closeLabel} ${yen(close)}円`, along: Spot[] = [];
     for (let lx = left + 3; lx + textWidth(text) < right; lx += 16) along.push([lx, y(close) - 5, 'start'], [lx, y(close) + 14, 'start']);
@@ -226,6 +238,9 @@ export function NikkeiResearchChartView({ chart, future, hasPriceScale=true }: {
           <line className="nr-target" x1={x(dayNumber(c.start))} x2={x(dayNumber(c.end))} y1={y(c.target)} y2={y(c.target)} />
           <line className="nr-stop" x1={x(dayNumber(c.start))} x2={x(dayNumber(c.end))} y1={y(c.stop)} y2={y(c.stop)} />
         </g>)}
+        {layers.external && visibleNotes.map(n => n.high > n.low
+          ? <rect key={n.id} className="nr-note-band" x={x(n.from)} width={Math.max(4, x(n.to) - x(n.from))} y={y(n.high)} height={Math.max(2, y(n.low) - y(n.high))} />
+          : <line key={n.id} className="nr-note-line" x1={x(n.from)} x2={Math.max(x(n.from) + 4, x(n.to))} y1={y(n.low)} y2={y(n.low)} />)}
         {layers.external && externalLines(external).map(l => <path key={l.className} className={l.className}
           d={l.points.map((p, i) => `${i ? 'L' : 'M'}${x(p.at)},${y(p.value)}`).join(' ')} />)}
         {layers.external && external.map((p, i) => <g key={p.id} role="button" tabIndex={p.at >= window.start && p.at <= window.end ? 0 : -1}
@@ -272,12 +287,14 @@ export function NikkeiResearchChartView({ chart, future, hasPriceScale=true }: {
     </div>
     <div className="nr-legend"><span className="nr-key-price">日経平均・終値</span>{layers.per && <span className="nr-key-per">PER15〜21</span>}
       {layers.external && <span className="nr-key-external">参考予測</span>}
+      {layers.external && visibleNotes.length > 0 && <span className="nr-key-note">話に出た価格</span>}
       {chart.candidates.length > 0 && <><span className="nr-key-target">目標</span><span className="nr-key-stop">撤回</span></>}
       {layers.pivots && <span>確定した高値・安値</span>}</div>
     <details className="nr-guide"><summary>チャートの線と点の意味</summary>
       <p>PER線：取得した構成銘柄の決算データから推計したEPSに、倍率を掛けた価格です。</p>
       <p>日経の公式PERは公開されています。公式は日経の予想利益、ARGUSは取得した決算データを使うため、値は一致するとは限りません。今の線は公式PERから引いた線ではありません。</p>
       <p>白い点線：FUTURE MAPの参考予測です。点は期間と価格の中央で、毎日の予測ではありません。</p>
+      <p>紫の線：FUTURE MAPの見立ての中で話に出た価格です。白い点線とは結びません。</p>
       <p>目標・撤回ライン：事前に記録した条件の答え合わせに使う線です。実線は目標、点線は想定が崩れる価格です。</p>
       <p>高値・安値の印：終値が4%反転して確定した点です。輪だけの点はまだ未確定です。</p>
     </details>
@@ -287,6 +304,9 @@ export function NikkeiResearchChartView({ chart, future, hasPriceScale=true }: {
         {i + 1} {p.tag} · {md(p.start)}{p.end !== p.start ? `〜${md(p.end)}` : ''} · {yen(p.value)}円</button>)}
       {!external.length && <p>{future ? 'この期間に価格付きの参考予測はありません。' : '参考予測を取得できていません。'}</p>}
     </div>}
+    {layers.external && notes.length > 0 && <ul className="nr-note-list" aria-label="話に出た価格">
+      {notes.map(n => <li key={n.id}>{md(n.start)}〜{md(n.end)} · {notePrice(n)} {n.label}</li>)}
+    </ul>}
     {layers.candidates && <div className="nr-notes">{chart.candidates.length ? chart.candidates.map(c => <p key={c.id}>{c.label} · {md(c.start)}〜{md(c.end)} · {c.movingTarget ? '現在の目標（毎朝変動）' : '目標'} {yen(c.target)}円 / 撤回 {yen(c.stop)}円</p>) : <p>表示できる検証用の目標・撤回ラインはありません。</p>}</div>}
     {layers.pivots && chart.pending && <p className="nr-notes">{md(chart.pending.date)}の{chart.pending.kind === 'TOP' ? '山' : '谷'}は未確定。
       終値が{chart.pending.confirmPrice.toLocaleString('ja-JP', { maximumFractionDigits: 2 })}円{chart.pending.kind === 'TOP' ? '以下' : '以上'}で確定します。</p>}

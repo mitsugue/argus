@@ -12,9 +12,12 @@ export type FutureMapRow = { id: string; periodLabel: string; start: string; end
   tone: 'red' | 'amber' | 'green' | 'grey'; agree: number; emphasis: boolean; changed: boolean;
   result: 'reached' | 'missed' | null; scoringStatus?: string; isNow: boolean; past: boolean;
   long?: boolean };
+/** 2026-12-27: 見立ての中で話に出た価格。動画の線(level のある行)とは別に、短い線か帯で描く。 */
+export type FutureMapPriceNote = { id: string; start: string; end: string; low: number; high: number; label: string };
 export type FutureMapDoc = {
   schemaVersion: 'argus-future-map-public-v1'; updatedAt: string; lastChangedAt?: string | null; today: string;
   rows: FutureMapRow[];
+  priceNotes?: FutureMapPriceNote[];
   /** 2026-10-23: the server picks the first rows and the long views; the card only lays them out. */
   leadIds?: string[]; outlookIds?: string[];
   status: { position: string; nextAlert: { date: string; label: string }; nextBottom: { date: string; label: string } };

@@ -249,3 +249,26 @@ def test_new_sources_stay_hidden_and_the_row_cap_is_eighty():
     many["rows"].append(dict(base, id="over"))
     with pytest.raises(f.FutureMapError):
         f.validate(many)
+
+
+def test_price_notes_are_listed_apart_from_the_rows_and_validated():
+    # 2026-12-27 (owner): prices named by the external views are drawn on the
+    # chart, but never joined with the video's line (rows[].level).
+    assert f.validate(DOC)["priceNotes"] == []                      # a table without them stays valid
+    note = {"id": "n1", "start": "2027-01-01", "end": "2027-02-28", "low": 70000, "high": 70000,
+            "label": "近づくと売られる", "sources": ["src_d"]}
+    early = dict(note, id="n0", start="2026-12-15", low=61609, high=62000, label="抜ければ底入れ")
+    doc = {**copy.deepcopy(DOC), "priceNotes": [note, early]}
+    public = f.validate(doc)
+    assert [n["id"] for n in public["priceNotes"]] == ["n0", "n1"] and "src_" not in json.dumps(public)
+    assert public["priceNotes"][0] == {"id": "n0", "start": "2026-12-15", "end": "2027-02-28", "low": 61609.0,
+                                       "high": 62000.0, "label": "抜ければ底入れ"}
+    assert public["rows"] == f.validate(DOC)["rows"]
+    assert f.for_display(public, "2026-12-28")["priceNotes"] == public["priceNotes"]
+    for bad in ({"low": 0}, {"low": 71000}, {"high": float("inf")}, {"low": True}, {"end": "2026-12-01"},
+                {"label": ""}, {"label": "あ" * (f.MAX_NOTE_TEXT + 1)}, {"start": "1月"}, {"id": 3}):
+        with pytest.raises(f.FutureMapError):
+            f.validate({**doc, "priceNotes": [dict(note, **bad)]})
+    for bad in ({}, "x", [note, note], [dict(note, id="n%d" % i) for i in range(f.MAX_NOTES + 1)]):
+        with pytest.raises(f.FutureMapError):
+            f.validate({**doc, "priceNotes": bad})

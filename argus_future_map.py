@@ -21,6 +21,8 @@ TAG_TONE = {"売り時": "red", "急落": "red", "下落": "red", "戻り": "amb
             "底": "green", "大底": "green", "―": "grey"}
 MAX_ROWS = 80          # 2026-12-20: 出どころを4つ足すため(owner)
 MAX_TEXT = 40
+MAX_NOTES = 12         # price notes on the chart (owner 2026-12-27)
+MAX_NOTE_TEXT = 14
 KEEP_PAST_DAYS = 14
 LEAD_ROWS = 4          # rows shown first
 LONG_DAYS = 45         # a longer period is a long view, not one of the first rows
@@ -46,6 +48,35 @@ def _text(value: Any, field: str, *, required: bool = False) -> Optional[str]:
     if not isinstance(value, str) or not value.strip() or len(value) > MAX_TEXT:
         raise FutureMapError(f"{field}_text_invalid")
     return value.strip()
+
+
+def _price_notes(value: Any) -> List[Dict[str, Any]]:
+    """Prices named by the external views, drawn apart from the video's lines.
+
+    2026-12-27 (owner): the chart joins the priced rows as the video's line, so
+    a price said in words is kept out of `rows[].level` and listed here. Each is
+    a condition or a guide ("if it breaks above"), never a target or a signal.
+    """
+    if value is None:
+        return []
+    if not isinstance(value, list) or len(value) > MAX_NOTES:
+        raise FutureMapError("price_notes_invalid")
+    out, seen = [], set()
+    for note in value:
+        if not isinstance(note, Mapping) or not isinstance(note.get("id"), str) or note["id"] in seen:
+            raise FutureMapError("price_note_id_invalid")
+        seen.add(note["id"])
+        start, end = _day(note.get("start"), "price_note_start"), _day(note.get("end"), "price_note_end")
+        if end < start:
+            raise FutureMapError("price_note_period_invalid")
+        low, high = note.get("low"), note.get("high")
+        if not all(type(v) in (int, float) and 0 < v < float("inf") for v in (low, high)) or low > high:
+            raise FutureMapError("price_note_level_invalid")
+        label = _text(note.get("label"), "price_note_label", required=True)
+        if len(label) > MAX_NOTE_TEXT:
+            raise FutureMapError("price_note_label_text_invalid")
+        out.append({"id": note["id"], "start": start, "end": end, "low": float(low), "high": float(high), "label": label})
+    return sorted(out, key=lambda n: (n["start"], n["end"], n["id"]))
 
 
 def validate(doc: Mapping[str, Any]) -> Dict[str, Any]:
@@ -100,6 +131,7 @@ def validate(doc: Mapping[str, Any]) -> Dict[str, Any]:
             "nextBottom": {"date": _day(next_bottom.get("date"), "nextBottom"),
                            "label": _text(next_bottom.get("label"), "nextBottomLabel", required=True)}},
         "rows": sorted(out_rows, key=lambda r: (r["start"], r["end"])),
+        "priceNotes": _price_notes(doc.get("priceNotes")),
         "record": {"scored": scored, "reached": reached},
         "externalViewsOnly": True, "argusValidated": False, "actionAuthority": False}
 
