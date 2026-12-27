@@ -81,6 +81,19 @@ export function externalLines<T extends { id: string }>(points: T[]) {
   ].filter(l => l.points.length);
 }
 
+/** 見立ての中で話に出た価格(「抜ければ」などの条件つき)。動画の線とは結ばず、終わった物は出さない。 */
+export const PRICE_NOTE_RANGE = .2;
+export function externalPriceNotes(doc: FutureMapDoc | null, chart: ResearchChart) {
+  const close = chart.points.at(-1)?.close;
+  return (doc?.priceNotes ?? []).filter(n => typeof n.id === 'string' && typeof n.label === 'string' && n.label.trim() !== ''
+    && day(n.start) && day(n.end) && n.end >= n.start && n.end >= chart.today
+    && positive(n.low) && positive(n.high) && n.high >= n.low)
+    // 終値から2割より離れた価格は、縦の幅を広げて値動きがつぶれるため、図には描かず一覧だけに出す。
+    .map(n => ({ ...n, drawn: !!close && n.start <= chart.end && n.low >= close * (1 - PRICE_NOTE_RANGE) && n.high <= close * (1 + PRICE_NOTE_RANGE),
+      from: Math.max(dayNumber(n.start), dayNumber(chart.today)), to: Math.min(dayNumber(n.end), dayNumber(chart.end)) }))
+    .sort((a, b) => a.start.localeCompare(b.start) || a.end.localeCompare(b.end) || b.high - a.high);
+}
+
 /** 欠けたEPSをまたいで線をつながない。 */
 export function perSegments(chart: ResearchChart, multiple: number) {
   const points = chart.points.map(p => ({ date: p.date, value: p.eps === null ? null : p.eps * multiple }));

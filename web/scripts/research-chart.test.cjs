@@ -102,3 +102,22 @@ assert.ok(closeHtml.includes('当日終値 70,000円'));
 assert.ok(!closeHtml.includes('前日終値 68,309円'));
 assert.ok(closeHtml.includes('当日終値より下'));
 assert.ok(!closeHtml.includes('今日10/5の現在値は'));
+
+// 2026-12-27: 見立ての中で話に出た価格は、動画の線と結ばず、紫の線・帯と一覧で出す。
+const note=(id,start,end,low,high,label)=>({id,start,end,low,high,label});
+const withNotes={...future,priceNotes:[note('n-top','2026-11-01','2026-12-20',72000,72000,'近づくと売られる'),
+ note('n-up','2026-09-20','2026-10-25',69800,69800,'抜ければ底入れ'),note('n-band','2026-11-20','2026-11-30',66000,67000,'11月末'),
+ note('n-old','2026-09-01','2026-10-04',69000,69000,'終わった'),note('n-far','2026-11-01','2026-12-01',90000,90000,'遠い価格'),
+ note('n-bad','2026-11-01','2026-12-01',70000,69000,'逆転')]};
+const notes=lib.externalPriceNotes(withNotes,chart);
+assert.equal(JSON.stringify(notes.map(n=>[n.id,n.drawn])),JSON.stringify([['n-up',true],['n-far',false],['n-top',true],['n-band',true]]),'終わった物と不正な物は出さず、遠い価格は図に描かない');
+assert.equal(notes[0].from,lib.dayNumber(chart.today),'過ぎた日には線を引かない');
+assert.equal(lib.externalPriceNotes(future,chart).length,0);assert.equal(lib.externalPriceNotes(null,chart).length,0);
+assert.equal(JSON.stringify(lib.externalPoints(withNotes,chart)),JSON.stringify(points),'動画の線の点は変わらない');
+const noteHtml=renderToStaticMarkup(React.createElement(components.NikkeiResearchChartView,{chart,future:withNotes}));
+const count=(text,part)=>text.split(part).length-1;
+assert.equal(count(noteHtml,'class="nr-note-line"'),2);assert.equal(count(noteHtml,'class="nr-note-band"'),1);
+assert.ok(noteHtml.includes('>話に出た価格</span>')&&noteHtml.includes('72,000円 近づくと売られる</li>')&&noteHtml.includes('66,000〜67,000円 11月末</li>'));
+assert.ok(noteHtml.includes('90,000円 遠い価格</li>')&&!noteHtml.includes('終わった')&&!noteHtml.includes('NaN'));
+assert.ok(!html.includes('nr-note-line')&&!html.includes('nr-note-list')&&!html.includes('>話に出た価格</span>'),'価格の話が無い表では何も足さない');
+console.log('話に出た価格の線・一覧 PASS');
