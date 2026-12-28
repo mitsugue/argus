@@ -124,6 +124,7 @@ import argus_ai_usage_runtime
 import jp_market_internals
 import jp_index_contribution  # 2026-10-17: Nikkei 225 contributions by member
 import jp_index_factor_changes  # 2026-12-28: announced factor changes after the weight table
+import jp_index_factor_watch  # 2026-12-28: notices a change that was never entered
 import jp_index_price_factors  # 2026-10-20: official price adjustment factors (owner file)
 import argus_us_price_quality  # 2026-10-20: US price lamp by coverage/source time (pure)
 import argus_level_map_backfill  # 2026-10-21: EPS backfill position and set-aside dates (pure)
@@ -19998,6 +19999,10 @@ def _web_push_tick():
             alerts = [dict(row) for row in _SECURITY_PUSH.values()]
         proposals.extend(argus_web_push.security_proposals(alerts, time.time()))
         proposals.extend(argus_web_push.us_price_stall_proposals(_us_price_stall_note(), time.time()))
+        factor_note = _JP_INDEX_PROXY.get("factorWatch")
+        if factor_note:
+            proposals.extend(argus_web_push.nikkei_factor_proposals(
+                factor_note, time.time(), _jp_index_factor_watch_names(factor_note)))
         _WEB_PUSH.tick(proposals)
     except Exception as exc:
         add_log(f"web-push tick unavailable: {type(exc).__name__}")
@@ -42698,7 +42703,7 @@ def _jp_index_proxy_restore():
             saved = json.load(handle)
         if isinstance(saved, dict) and saved.get("schemaVersion") == argus_index_valuation_proxy.SCHEMA:
             # The recommended variant is a code decision (see the module), never restored.
-            for key in ("weightsSha256", "weightsAsOf", "factors", "history", "memberCloses"):
+            for key in ("weightsSha256", "weightsAsOf", "factors", "history", "memberCloses", "memberSplits"):
                 if key in saved:
                     _JP_INDEX_PROXY[key] = saved[key]
             _JP_INDEX_PROXY["factorsRestored"] = bool(
@@ -42716,6 +42721,10 @@ def _jp_index_proxy_persist():
             "weightsSha256": _JP_INDEX_PROXY["weightsSha256"], "weightsAsOf": _JP_INDEX_PROXY["weightsAsOf"],
             "factors": _JP_INDEX_PROXY["factors"], "history": _JP_INDEX_PROXY["history"],
             "memberCloses": _JP_INDEX_PROXY.get("memberCloses") or {},
+            "memberSplits": _JP_INDEX_PROXY.get("memberSplits") or {},
+            "factorWatch": {"checkedAt": _JP_INDEX_PROXY.get("factorWatchAt"),
+                            "error": _JP_INDEX_PROXY.get("factorWatchError"),
+                            "missing": _JP_INDEX_PROXY.get("factorWatch")},
             "recommendedVariant": _JP_INDEX_PROXY["recommendedVariant"], "savedAt": _ai_now_iso()}
     argus_persistent_storage.atomic_write_json(path, body, maximum_bytes=4 * 1024 * 1024, file_mode=0o600)
 
@@ -43041,6 +43050,11 @@ def _jp_index_keep_member_closes(day, bars, factors):
     kept = {code: closes[code] for code in sorted(set(members) | set(base))
             if isinstance(closes.get(code), (int, float)) and not isinstance(closes.get(code), bool)}
     _JP_INDEX_PROXY.setdefault("memberCloses", {})[day] = kept
+    # 2026-12-28: the splits the prices themselves mark on this day (the factor watch reads them).
+    marked = jp_index_factor_watch.splits_of_day({_nk225_code_key(code): row for code, row in bars.items()}, members)
+    _JP_INDEX_PROXY.setdefault("memberSplits", {}).pop(day, None)
+    if marked:
+        _JP_INDEX_PROXY["memberSplits"][day] = marked
 
 
 # 2026-10-20 (owner decision): Nikkei's official price adjustment factors, from
@@ -43138,6 +43152,39 @@ def _jp_index_contribution_for(start, end, index_rows):
         factor_basis=jp_index_factor_changes.FACTOR_BASIS)
 
 
+def _jp_index_factor_watch_run():
+    """2026-12-28 (owner, 係数の見張り): note a factor or member change that was never
+    entered. Arithmetic on the kept sessions only; a failure never stops the lane."""
+    try:
+        history = dict(_JP_INDEX_PROXY.get("history") or {})
+        base = (_JP_INDEX_PROXY.get("factors") or {}).get("factors") or {}
+        note = None
+        if history and base:
+            newest, changes = max(history), _nikkei225_constituent_changes() or {}
+            day_factors = {day: _jp_index_factors_on(day, base) for day in history}
+            note = jp_index_factor_watch.note(
+                history=history, factor_changes=_nikkei225_factor_changes(), constituent_changes=changes,
+                identities={day: jp_index_factor_changes.identity(rows) for day, rows in day_factors.items()},
+                splits=_JP_INDEX_PROXY.get("memberSplits"), factors=day_factors[newest],
+                members=jp_market_level_map.constituents_on(
+                    newest, base, _JP_INDEX_PROXY.get("weightsAsOf"), changes)[0])
+        _JP_INDEX_PROXY.update(factorWatch=note, factorWatchError=None, factorWatchAt=_ai_now_iso())
+    except Exception as exc:
+        _JP_INDEX_PROXY["factorWatchError"] = type(exc).__name__
+
+
+def _jp_index_factor_watch_names(note):
+    """Company names for the notice, from the names already held (no request)."""
+    names = {}
+    codes = {code for row in note.get("changes") or () for code in row.get("splitCodes") or ()}
+    for code in codes | set(note.get("membersWithoutFactor") or ()):
+        try:
+            names[code] = _jq_name_for(code, allow_provider_fetch=False)
+        except Exception:
+            names[code] = None
+    return names
+
+
 def _jp_index_proxy_warm(nikkei_rows):
     """Derive the factors once per weight table, then keep the recent sessions
     reconstructed. Bounded per warm: at most a few sessions and their pages."""
@@ -43218,8 +43265,12 @@ def _jp_index_proxy_warm(nikkei_rows):
         if len(_JP_INDEX_PROXY["history"]) > _JP_INDEX_PROXY_HISTORY_LIMIT:
             for day in sorted(_JP_INDEX_PROXY["history"])[:-_JP_INDEX_PROXY_HISTORY_LIMIT]:
                 del _JP_INDEX_PROXY["history"][day]
+        splits = _JP_INDEX_PROXY.setdefault("memberSplits", {})
+        for day in sorted(splits)[:-_JP_INDEX_PROXY_HISTORY_LIMIT]:
+            del splits[day]
         _JP_INDEX_PROXY.update(status="AVAILABLE" if _JP_INDEX_PROXY["history"] else "NO_SESSIONS",
                                lastError=None, lastErrorReason=None)
+        _jp_index_factor_watch_run()
         _jp_index_proxy_persist()
         try:
             _jp_dividend_keep_closes(member_closes)
