@@ -271,6 +271,24 @@ export function comparisonCloses(comparison: { actual?: unknown; unit?: unknown;
   return actual.map(p => ({ ...p, value: finite(p.value) ? p.value * anchor / 100 : p.value }));
 }
 
+type StripComparison = { actual?: unknown; anchorDate?: unknown; unit?: unknown; actualAnchorPrice?: unknown };
+/**
+ * The comparison with the later close. The edition keeps the calculation it was
+ * written with, so after the close the strip could stay one session behind until
+ * the next morning's edition (owner report 2026-12-29: 5日で-0.4% on 12/25 closes
+ * while the 12/28 close made it -2.4%). The saved one stands unless the current
+ * reply is complete and its latest close is on a later day.
+ */
+export function newestComparison<T extends StripComparison>(saved: T | null | undefined, latest: T | null | undefined): T | undefined {
+  const savedCloses = comparisonCloses(saved);
+  if (!saved || !savedCloses || !isDate(saved.anchorDate)) return saved ?? undefined;
+  const closes = comparisonCloses(latest);
+  if (!latest || !closes || !isDate(latest.anchorDate) || latest.anchorDate <= saved.anchorDate) return saved;
+  const past = closes.filter(p => finite(p.value) && p.value > 0 && p.offsetSessions <= 0);
+  const complete = past.length >= 21 && past.find(p => p.offsetSessions === 0)?.date === latest.anchorDate;
+  return complete ? latest : saved;
+}
+
 function closeDate(sorted: ComparisonPoint[], anchorDate: string | null): string | null {
   const latest = sorted.find(p => p.offsetSessions === 0);
   if (!latest) return null;

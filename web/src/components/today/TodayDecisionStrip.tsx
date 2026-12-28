@@ -1,7 +1,7 @@
 import React from 'react';
 import type { MarketBrief } from '../../lib/marketBrief';
 import type { ComparisonPoint } from '../../types/japanMarketComparison';
-import { ALERT_HISTORY, ALERT_RAISED_HISTORY, MOMENTUM_Z, liveAlertRecord, OVERNIGHT_OPEN_SHARE_PCT, briefTone, toneRecordLine, closeBasisLabel, comparisonCloses, decisionStrip, friendlyEventText, overnightGap, type FeatureRow, type Lean } from '../../lib/todayDecision';
+import { ALERT_HISTORY, ALERT_RAISED_HISTORY, MOMENTUM_Z, liveAlertRecord, OVERNIGHT_OPEN_SHARE_PCT, briefTone, toneRecordLine, closeBasisLabel, comparisonCloses, decisionStrip, friendlyEventText, newestComparison, overnightGap, type FeatureRow, type Lean } from '../../lib/todayDecision';
 import { nikkeiLiveCurrent, useForecastTrackRecord, useJapanMarketComparison, useNikkeiLive } from '../../hooks/useJapanMarketComparison';
 import { marketHeadline } from '../../lib/marketWording';
 import { MarketPositionCard } from './MarketPositionCard';
@@ -63,7 +63,11 @@ function readLastInputs(): StripInputs | null {
 /** Conclusion, four numbers and the inputs with their direction, before the detailed explanation.
  * `toneCurrent`: the caller shows the latest edition and no rewrite failed since (default: no badge). */
 export function TodayDecisionStrip({ brief, criticalNews = [], featuredEvent, toneCurrent = false }: { brief: MarketBrief; criticalNews?: CriticalTodayNews[]; featuredEvent?: TodayEventPreview | null; toneCurrent?: boolean }) {
-  const snapshot = brief.calculationSnapshots?.['5']?.comparison as { actual?: ComparisonPoint[]; anchorDate?: string; unit?: string; actualAnchorPrice?: number } | undefined;
+  type SavedComparison = { actual?: ComparisonPoint[]; anchorDate?: string; unit?: string; actualAnchorPrice?: number };
+  const reply = useJapanMarketComparison(5);
+  // The edition's own closes, or the current reply's once it holds a later session (2026-12-29).
+  const snapshot = newestComparison(brief.calculationSnapshots?.['5']?.comparison as SavedComparison | undefined,
+    reply.document as SavedComparison | null | undefined);
   // Always yen: an "anchor date = 100" comparison is converted with its anchor close.
   const closes = comparisonCloses(snapshot);
   const current = closes ? { actual: closes, anchorDate: snapshot?.anchorDate } : undefined;
@@ -88,7 +92,7 @@ export function TodayDecisionStrip({ brief, criticalNews = [], featuredEvent, to
   const toneRecord = useForecastTrackRecord()?.viewTones;
   const toneLine = tone ? toneRecordLine(toneRecord, tone) : null;
   const { quote: live, futures, lastError: liveError } = useNikkeiLive();
-  const recorded = (useJapanMarketComparison(5).levelMap as unknown as { dropAlert?: unknown } | null | undefined)?.dropAlert;
+  const recorded = (reply.levelMap as unknown as { dropAlert?: unknown } | null | undefined)?.dropAlert;
   // The delayed intraday value replaces the last close once it is from a later session.
   const lastActual = typeof comparison?.anchorDate === 'string' ? Date.parse(comparison.anchorDate) : NaN;
   const liveCurrent = live && nikkeiLiveCurrent(live)
@@ -107,7 +111,8 @@ export function TodayDecisionStrip({ brief, criticalNews = [], featuredEvent, to
   // Owner policy 2026-10-23: no source or time-precision text beside the price; only a delayed value says so.
   const liveLabel = liveCurrent ? (live!.sessionOpen
     ? (live!.realtime ? null : `${liveError ? '更新失敗・' : ''}遅延 · ${new Date(live!.tradedAt).toLocaleString('ja-JP', { timeZone: 'Asia/Tokyo', month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })}時点`)
-    : `${new Date(live!.tradedAt).toLocaleDateString('ja-JP', { timeZone: 'Asia/Tokyo', month: 'numeric', day: 'numeric' })} 大引け`) : '前日終値';
+    : `${new Date(live!.tradedAt).toLocaleDateString('ja-JP', { timeZone: 'Asia/Tokyo', month: 'numeric', day: 'numeric' })} 大引け`)
+    : strip.closeDate ? `${Number(strip.closeDate.slice(5, 7))}/${Number(strip.closeDate.slice(8, 10))} 大引け` : '前日終値';
   const preparing = !fresh;
   return <section className="today-strip" aria-label="今日の結論と数字" data-argus-contract="today-decision-strip-v1">
     {shownPrice !== null && <p className="today-strip__close" data-live={liveCurrent ? 'delayed' : 'close'}>
