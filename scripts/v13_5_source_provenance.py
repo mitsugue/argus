@@ -234,7 +234,7 @@ REVIEWED_EXTENSION_BLOBS = {
     'docs/OWNER_ARTIFACT_PROTECTION.md': 'c380ea1bb6877182168cdf437987a0f8361a9fa0',
     'web/src/lib/pwaIdentity.ts': '07dae9d8750dbc85cfc2b004076b2cc5e29f1f57',
     'web/scripts/pwa-identity.test.mjs': 'c13231bd7ae66e55fe871a894a8323b93fc06a08',
-    'web/scripts/owner-today-https.mjs': '2b0b5e38088ffdf605b5fb72457e63dca0472c1f',
+    'web/scripts/owner-today-https.mjs': 'a23141c2d8470de53f1451f3fa7a1bb2e3f3d43e',
     'web/scripts/owner-today-fixture.py': '435727b6703437a46c3ba1bf8fbb62a8cb2b7849',
     'web/scripts/owner-today-browser-preload.mjs': '860cd4ab1e75151d35e82939a30d1abb6c0a5b39',
     'web/scripts/owner-pwa-migration-acceptance.mjs': '7020efef03895e2df2360d64ebf279248e39307b',
@@ -767,6 +767,9 @@ AUTHORIZED_EXTENSION_PATHS = frozenset({
     # row stays LICENSE_BLOCKED and is never impersonated.
     "argus_index_valuation_proxy.py",
     "test_argus_index_valuation_proxy.py",
+    "test_jp_index_factor_changes.py",
+    "ops/calendar/nikkei225_factor_changes.json",
+    "jp_index_factor_changes.py",
     "scripts/check_argus_mission_timer.sh",
     "scripts/caos_watchtower_worker.py",
     "scripts/argus_mission_tick.py",
