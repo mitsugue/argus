@@ -78,6 +78,10 @@ def applicable_dividend(row: Mapping[str, Any], record_day: date) -> Optional[fl
         return None
     full_year = str(row.get("CurPerType") or "") == "FY"
     forecast_year_end = _shift_months(fiscal_end, 12) if full_year else fiscal_end
+    if (record_day.month - fiscal_end.month) % 3:
+        # None of this company's quarters ends in that month (an August year end
+        # has no March record date): nothing goes ex-dividend, which is known.
+        return 0.0
     for field, offset in FIELDS:
         if _shift_months(record_day, offset) == forecast_year_end:
             return _number(row.get(field))
@@ -87,8 +91,13 @@ def applicable_dividend(row: Mapping[str, Any], record_day: date) -> Optional[fl
 
 
 def estimate(*, record_day: date, factors: Mapping[str, float], closes: Mapping[str, float],
-             disclosures: Mapping[str, Mapping[str, Any]], index_close: float) -> Dict[str, Any]:
-    """Yen drop at the ex-dividend open for the record date `record_day` (a month end)."""
+             disclosures: Mapping[str, Mapping[str, Any]], index_close: float,
+             dividend_factors: Optional[Mapping[str, float]] = None) -> Dict[str, Any]:
+    """Yen drop at the ex-dividend open for the record date `record_day` (a month end).
+
+    `factors` belong to the day of `closes`. `dividend_factors` are the factors
+    announced for the record day: a forecast is stated per share of that day, so
+    a split between the two days changes the price side only on its own day."""
     covered_p = total_p = covered_d = 0.0
     covered = missing = zero = 0
     for code, factor in factors.items():
@@ -105,7 +114,7 @@ def estimate(*, record_day: date, factors: Mapping[str, float], closes: Mapping[
         covered += 1
         zero += dividend == 0
         covered_p += weight
-        covered_d += dividend * float(factor)
+        covered_d += dividend * float((dividend_factors or {}).get(code) or factor)
     share = covered_p / total_p if total_p > 0 else 0.0
     result: Dict[str, Any] = {
         "schemaVersion": SCHEMA, "recordDay": record_day.isoformat(), "basis": "ARGUS_ESTIMATE_FROM_FORECAST_DIVIDENDS",

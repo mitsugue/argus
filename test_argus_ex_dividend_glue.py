@@ -2,6 +2,8 @@
 import json
 from datetime import date, datetime, timezone
 
+import pytest
+
 import scanner
 import jp_equity_event_calendar as cal
 
@@ -101,3 +103,22 @@ def test_the_calendar_shows_the_yen_estimate_with_coverage_on_the_ex_dividend_da
     # No estimates: the event reads as before.
     plain = {row["eventId"]: row for row in cal.equity_event_calendar(now=datetime(2027, 3, 1, 3, 0, tzinfo=timezone.utc), horizon_days=45)["events"]}
     assert "概算" not in plain["jp-ex-dividend-2027-03"]["whatJa"] and "目安" not in plain["jp-ex-dividend-2027-03"]["whatJa"]
+
+
+@pytest.mark.skipif(not hasattr(scanner, "_jp_dividend_keep_closes"), reason="the server wiring is released right after its modules")
+def test_the_newest_closes_are_saved_and_survive_a_restart(monkeypatch, tmp_path):
+    """2026-12-28: a restart went back to the closes of 12/17."""
+    path = _reset(monkeypatch, tmp_path)
+    old = {"date": "2026-12-17", "values": {"1000": 900.0}}
+    json.dump({"schemaVersion": "argus-jp-dividend-forecasts-v1", "rows": {}, "fetchedAt": {}, "closes": old,
+               "savedAt": "2026-12-27T17:41:45Z"}, open(path, "w"))
+    scanner._jp_dividend_keep_closes({"2026-12-24": {"1000": 950.0}, "2026-12-25": {"1000": 1000.0}, "2026-12-28": {}})
+    assert json.load(open(path))["closes"] == {"date": "2026-12-25", "values": {"1000": 1000.0}}
+    scanner._JP_DIVIDEND_STORE.update(closes=None, restoreAttempted=False)
+    scanner._jp_dividend_restore()
+    assert scanner._JP_DIVIDEND_STORE["closes"]["date"] == "2026-12-25"
+    # An older or empty set never replaces the saved one, and nothing is written again.
+    monkeypatch.setattr(scanner, "_jp_dividend_persist", lambda: (_ for _ in ()).throw(AssertionError("no write")))
+    scanner._jp_dividend_keep_closes({"2026-12-25": {"1000": 1.0}, "2026-12-24": {"1000": 2.0}})
+    scanner._jp_dividend_keep_closes({})
+    assert scanner._JP_DIVIDEND_STORE["closes"]["values"] == {"1000": 1000.0}

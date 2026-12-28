@@ -311,3 +311,41 @@ def test_proxy_cutoff_does_not_admit_unknown_or_invalid_receipt_time(lane):
         row.update(availableFrom="2026-09-02T09:00:00Z", knownAt="invalid")
     assert scanner._jp_index_proxy_row("2026-09-03T00:00:00Z") is None
     assert scanner._jp_index_proxy_row("invalid") is None
+
+
+@pytest.mark.skipif(not hasattr(scanner, "_jp_index_factors_on"), reason="the server wiring is released right after its modules")
+def test_sessions_built_from_the_table_alone_are_rebuilt_with_each_days_factors(lane, monkeypatch):
+    """2026-12-28: the announced changes after the table were never applied;
+    a stored session of other factors is built again, then left alone."""
+    announced = {"rows": []}
+    monkeypatch.setattr(scanner, "_nikkei225_factor_changes", lambda: announced)
+    scanner._jp_index_proxy_warm(lane["rows"])
+    state = lane["state"]
+    first, second = (dict(state["history"][day]) for day in ("2026-09-01", "2026-09-02"))
+    # A session saved before this rule has no identity at all; the other's factors changed.
+    state["history"]["2026-09-01"].pop("factorIdentity")
+    announced["rows"] = [{"effective": "2026-09-02", "code": "1001", "from": 1.0, "to": 3.0, "kind": "SPLIT"}]
+    lane["calls"].clear()
+    scanner._jp_index_proxy_warm(lane["rows"])
+    assert {params["date"] for kind, params in lane["calls"] if kind == "bars"} == {"2026-09-01", "2026-09-02"}
+    assert state["history"]["2026-09-01"]["variants"] == first["variants"]
+    rebuilt = state["history"]["2026-09-02"]
+    assert rebuilt["factorsAsOf"] == "2026-09-02" and rebuilt["factorIdentity"] != second["factorIdentity"]
+    used = {**FACTORS, "1001": 3.0}
+    expected = sum(CLOSES["2026-09-02"][c] * used[c] for c in CODES) / sum(FWD[c] * used[c] for c in CODES)
+    assert abs(rebuilt["variants"]["FORECAST_COVERED_ONLY"]["per"] - expected) < 1e-9
+    assert state["factors"]["factors"] == FACTORS          # the table's own factors are never rewritten
+    lane["calls"].clear()
+    scanner._jp_index_proxy_warm(lane["rows"])
+    assert lane["calls"] == []
+
+
+@pytest.mark.skipif(not hasattr(scanner, "_jp_index_factors_on"), reason="the server wiring is released right after its modules")
+def test_a_failed_rebuild_keeps_the_old_session(lane, monkeypatch):
+    scanner._jp_index_proxy_warm(lane["rows"])
+    state = lane["state"]
+    state["history"]["2026-09-02"].pop("factorIdentity")
+    old = dict(state["history"]["2026-09-02"])
+    monkeypatch.setattr(scanner, "_jq_valuation_for_date", lambda *a, **k: {})
+    scanner._jp_index_proxy_warm(lane["rows"])
+    assert state["history"]["2026-09-02"] == old

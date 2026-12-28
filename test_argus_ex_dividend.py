@@ -60,3 +60,18 @@ def test_the_drop_is_the_yield_on_the_index_own_weights_and_reports_coverage():
 def test_record_days_are_the_next_quarter_ends():
     assert ex.next_record_days(date(2026, 10, 3)) == [date(2026, 12, 31), date(2027, 3, 31), date(2027, 6, 30), date(2027, 9, 30), date(2027, 12, 31)]
     assert ex.next_record_days(date(2026, 12, 31))[0] == date(2026, 12, 31)
+
+
+def test_a_company_without_a_quarter_end_in_that_month_goes_ex_nothing():
+    august = row(CurFYEn="2027-08-31", FDiv2Q="250.0", FDivFY="250.0")
+    assert ex.applicable_dividend(august, date(2027, 3, 31)) == 0.0        # its record dates are February and August
+    assert ex.applicable_dividend(august, date(2027, 2, 28)) == 250.0
+    assert ex.applicable_dividend(row(), date(2026, 12, 31)) is None       # a quarter end without a forecast stays unknown
+
+
+def test_a_split_between_the_close_and_the_record_day_uses_each_days_own_factor():
+    # 6,000 yen before a 1:3 split; the forecast of 20 yen is per share after it.
+    out = ex.estimate(record_day=date(2027, 3, 31), factors={"6305": 1.0}, closes={"6305": 6000.0},
+                      disclosures={"6305": row(Code="63050", FDivFY="20.0")}, index_close=60000.0,
+                      dividend_factors={"6305": 3.0})
+    assert out["dropPct"] == 1.0 and out["dropYen"] == 600.0
