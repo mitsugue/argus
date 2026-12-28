@@ -356,3 +356,35 @@ class MarketLedgerTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+def test_public_view_is_built_once_until_the_ledger_or_the_clock_changes_it(monkeypatch):
+    # 2026-12-28: each opening of the app rebuilt the view from the whole ledger.
+    from copy import deepcopy
+    builds = []
+    original = ml._build_public_view
+    monkeypatch.setattr(ml, "_build_public_view",
+                        lambda state, now: builds.append(now) or original(state, now))
+    monkeypatch.setattr(ml, "_PUBLIC_VIEW_MEMO", {})
+    row = {"seriesId": "credit.short_balance", "periodEnd": "2026-12-18", "value": 7e11,
+           "availableFrom": "2026-12-23T07:00:00Z", "source": "JPX"}
+    state, _ = ml.append_observation(ml.empty_state(), row, now_iso="2026-12-28T01:00:00Z")
+    state, _ = ml.append_observation(
+        state, {**row, "periodEnd": "2026-12-25", "value": 9e11, "availableFrom": "2026-12-28T07:00:00Z"},
+        now_iso="2026-12-28T01:00:00Z")
+    def latest(view):
+        return next(x for x in view["table"] if x["seriesId"] == "credit.short_balance")["latestValue"]
+    first = ml.public_view(state, "2026-12-28T01:00:00Z")
+    kept = deepcopy(first)
+    first["table"].clear()  # a caller editing its copy never reaches the kept one
+    again = ml.public_view(state, "2026-12-28T02:00:00Z")
+    assert again == {**kept, "asOf": "2026-12-28T02:00:00Z"} and len(builds) == 1
+    # The second row becomes public at 07:00Z without any change to the ledger.
+    assert latest(again) == 7e11
+    assert latest(ml.public_view(state, "2026-12-28T07:00:00Z")) == 9e11 and len(builds) == 2
+    # An earlier clock, a new date and a changed ledger are each built again.
+    assert latest(ml.public_view(state, "2026-12-28T06:00:00Z")) == 7e11 and len(builds) == 3
+    ml.public_view(state, "2026-12-29T00:00:00Z")
+    assert len(builds) == 4
+    state["observations"][-1]["value"] = 8e11
+    assert latest(ml.public_view(state, "2026-12-29T00:00:00Z")) == 8e11 and len(builds) == 5
