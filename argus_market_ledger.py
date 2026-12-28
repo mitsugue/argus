@@ -4,8 +4,10 @@ import csv
 import hashlib
 import io
 import json
+import pickle
+import threading
 from copy import deepcopy
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from typing import Any, Dict, Iterable, List, Optional, Tuple
 from argus_jp_fiscal_sources import ledger_series as fiscal_ledger_series
 
@@ -730,7 +732,54 @@ def rollback_import(state: Dict[str, Any], import_id: str, now_iso: str) -> Dict
     return rebuild(st, now_iso)
 
 
+# 2026-12-28: every opening of the app built this view again from the whole
+# ledger (31,000 rows, 3 s of CPU while 40 other reads waited), although the
+# ledger changes a few times a day. One finished view is kept, as bytes, so
+# each caller still gets its own copy to edit.
+_PUBLIC_VIEW_LOCK = threading.Lock()
+_PUBLIC_VIEW_MEMO: Dict[str, Any] = {}
+
+
+def _view_content_key(state: Dict[str, Any]) -> str:
+    """Digest of what the view reads. Observation ids are content digests; the
+    value and dates are added so an edited row can never keep the old view."""
+    digest = hashlib.sha256()
+    for row in state.get("observations") or []:
+        digest.update(repr((row.get("id"), row.get("value"), row.get("availableFrom"),
+                            row.get("periodEnd"), row.get("importId"), row.get("revision"))
+                           if isinstance(row, dict) else None).encode())
+    rest = {key: value for key, value in state.items() if key != "observations"}
+    digest.update(json.dumps(rest, sort_keys=True, ensure_ascii=False, default=str).encode())
+    return digest.hexdigest()
+
+
+def _view_valid_until(state: Dict[str, Any], now: datetime) -> datetime:
+    """The view changes with time only when a stored row becomes available, or
+    on a new UTC date (turning points are called live by date)."""
+    ends = [now.replace(hour=0, minute=0, second=0, microsecond=0) + timedelta(days=1)]
+    for row in state.get("observations") or []:
+        available = _as_instant(row.get("availableFrom")) if isinstance(row, dict) else None
+        if available is not None and available > now:
+            ends.append(available)
+    return min(ends)
+
+
 def public_view(state: Dict[str, Any], now_iso: str) -> Dict[str, Any]:
+    now = _as_instant(now_iso)
+    if now is None or not isinstance(state, dict):
+        return _build_public_view(state, now_iso)
+    with _PUBLIC_VIEW_LOCK:
+        key = _view_content_key(state)
+        memo = _PUBLIC_VIEW_MEMO
+        if memo.get("key") != key or not memo["from"] <= now < memo["until"]:
+            view = _build_public_view(state, now_iso)
+            memo.update(key=key, until=_view_valid_until(state, now), body=pickle.dumps(view))
+            memo["from"] = now
+            return view
+        return {**pickle.loads(memo["body"]), "asOf": now_iso}
+
+
+def _build_public_view(state: Dict[str, Any], now_iso: str) -> Dict[str, Any]:
     st = rebuild(state, now_iso) if rebuild_required(state) else normalize_state(state)
     by = latest_by_series(st, now_iso)
     metric_history = derived_history(st, now_iso)
