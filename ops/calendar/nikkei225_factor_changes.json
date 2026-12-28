@@ -1,0 +1,30 @@
+{
+ "schemaVersion": "nikkei225-factor-changes-v1",
+ "checkedAt": "2026-12-28",
+ "noteJa": "日経平均の計算で各銘柄の株価に掛ける係数が、公式のお知らせで変わった日と値。月末のウエートの表から求めた係数に、表の日付より後の変更だけを当てる。SPLIT は株式分割（株価と係数が同じ日に逆向きに変わる）、CAP はウエートの上限の調整、ADDED は採用時の係数。2026/9/29 だけ算出に入った 646A（係数 0.1）は構成銘柄として扱わない。新しいお知らせが出たら行を足す。",
+ "sources": {
+  "20260731": "https://indexes.nikkei.co.jp/nkave/archives/news/20260731J_1.pdf",
+  "20260904": "https://indexes.nikkei.co.jp/nkave/archives/news/20260904J_1.pdf",
+  "20261106": "https://indexes.nikkei.co.jp/nkave/archives/news/20261106J_1.pdf",
+  "20261215": "https://indexes.nikkei.co.jp/nkave/archives/news/20261215J_1.pdf"
+ },
+ "rows": [
+  {"effective": "2026-09-29", "code": "1925", "from": 1.0, "to": 2.0, "kind": "SPLIT", "source": "20260904"},
+  {"effective": "2026-09-29", "code": "2282", "from": 0.5, "to": 1.5, "kind": "SPLIT", "source": "20260904"},
+  {"effective": "2026-09-29", "code": "285A", "from": 0.7, "to": 2.1, "kind": "SPLIT", "source": "20260904"},
+  {"effective": "2026-09-29", "code": "3099", "from": 1.0, "to": 2.0, "kind": "SPLIT", "source": "20260904"},
+  {"effective": "2026-09-29", "code": "4062", "from": 2.0, "to": 4.0, "kind": "SPLIT", "source": "20260904"},
+  {"effective": "2026-09-29", "code": "5706", "from": 0.1, "to": 1.0, "kind": "SPLIT", "source": "20260904"},
+  {"effective": "2026-09-29", "code": "7911", "from": 0.5, "to": 1.0, "kind": "SPLIT", "source": "20260904"},
+  {"effective": "2026-09-29", "code": "8035", "from": 3.0, "to": 15.0, "kind": "SPLIT", "source": "20260904"},
+  {"effective": "2026-09-29", "code": "8316", "from": 0.3, "to": 0.6, "kind": "SPLIT", "source": "20260904"},
+  {"effective": "2026-09-29", "code": "8766", "from": 1.5, "to": 22.5, "kind": "SPLIT", "source": "20260904"},
+  {"effective": "2026-10-01", "code": "6857", "from": 7.2, "to": 6.4, "kind": "CAP", "source": "20260731"},
+  {"effective": "2026-10-01", "code": "5016", "from": null, "to": 1.0, "kind": "ADDED", "source": "20260904"},
+  {"effective": "2026-10-01", "code": "6525", "from": null, "to": 1.0, "kind": "ADDED", "source": "20260904"},
+  {"effective": "2026-10-01", "code": "9697", "from": null, "to": 1.0, "kind": "ADDED", "source": "20260904"},
+  {"effective": "2026-11-19", "code": "6861", "from": 0.1, "to": 0.5, "kind": "SPLIT", "source": "20261106"},
+  {"effective": "2026-12-29", "code": "6305", "from": 1.0, "to": 3.0, "kind": "SPLIT", "source": "20261215"},
+  {"effective": "2026-12-29", "code": "9104", "from": 0.3, "to": 0.9, "kind": "SPLIT", "source": "20261215"}
+ ]
+}

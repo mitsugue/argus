@@ -2,13 +2,17 @@
 
 The index is Σ(price × factor) / divisor. The factors are recovered from the
 owner's month-end weight table (they are published on a 0.1 grid; all 225
-official factors of 2026-10-07 were on it). A member missing from that table
-(a new member) is counted with the most common factor, 1.0 (owner decision
+official factors of 2026-10-07 were on it), with the changes Nikkei announced
+after that table (jp_index_factor_changes). A member missing from both is counted with the most common factor, 1.0 (owner decision
 2026-10-17: fully automatic, a small error is acceptable). The divisor is
 implied by the start session: Σ(P_start × f) / official close. The same divisor
 and factors must then reproduce the end session's official close: exactly
 (within two roundings) or within a small tolerance, shown as an estimate.
 Otherwise no member value is shown.
+
+A split inside the period changes the price and the factor on the same day; the
+end session then uses its own factor and the price move is measured on price ×
+factor. Any other factor change moves the divisor too: no member value is shown.
 
 Pure functions: no clock, no store, no network.
 """
@@ -45,7 +49,9 @@ def period(*, start: str, end: str, members_start: Iterable[str], members_end: I
            closes: Mapping[str, Mapping[str, Any]], index_close: Mapping[str, Any],
            derived_factors: Mapping[str, Any],
            names: Optional[Mapping[str, str]] = None, factors_as_of: Optional[str] = None,
-           factor_basis: str = "RECOVERED_FROM_WEIGHTS_OR_OWNER_ENTRY") -> Dict[str, Any]:
+           factor_basis: str = "RECOVERED_FROM_WEIGHTS_OR_OWNER_ENTRY",
+           end_factors: Optional[Mapping[str, Any]] = None,
+           split_codes: Iterable[str] = ()) -> Dict[str, Any]:
     """One period's contributions, or why they cannot be shown."""
     names = names or {}
     base = {"schemaVersion": SCHEMA, "startDate": start, "endDate": end, "factorsAsOf": factors_as_of,
@@ -60,6 +66,13 @@ def period(*, start: str, end: str, members_start: Iterable[str], members_end: I
     assumed = sorted(code for code, factor in factors.items() if factor is None)
     for code in assumed:
         factors[code] = DEFAULT_FACTOR
+    after = dict(factors)
+    for code in first:
+        value = _dec((end_factors or {}).get(code))
+        if value is not None and code not in assumed:
+            after[code] = value
+    if any(after[code] != factors[code] for code in first - set(split_codes)):
+        return {**base, "status": "UNAVAILABLE", "reason": "factor_or_divisor_changed"}
     start_closes, end_closes = closes.get(start) or {}, closes.get(end) or {}
     prices = {code: (_dec(start_closes.get(code)), _dec(end_closes.get(code))) for code in first}
     if any(p is None or q is None for p, q in prices.values()):
@@ -69,7 +82,7 @@ def period(*, start: str, end: str, members_start: Iterable[str], members_end: I
     if close_start is None or close_end is None:
         return {**base, "status": "UNAVAILABLE", "reason": "index_close_missing"}
     sum_start = sum(prices[c][0] * factors[c] for c in first)
-    sum_end = sum(prices[c][1] * factors[c] for c in first)
+    sum_end = sum(prices[c][1] * after[c] for c in first)
     divisor = sum_start / close_start
     predicted_end = sum_end / divisor
     residual = predicted_end - close_end
@@ -82,10 +95,10 @@ def period(*, start: str, end: str, members_start: Iterable[str], members_end: I
     estimate = bool(assumed) or abs(residual) > RESIDUAL_TOLERANCE_POINTS
     rows = []
     for code in first:
-        before, after = prices[code]
+        before, close = prices[code][0] * factors[code], prices[code][1] * after[code]
         rows.append({"code": code, "nameJa": names.get(code),
-                     "points": _points((after - before) * factors[code] / divisor),
-                     "pricePct": float(((after / before - 1) * 100).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP))})
+                     "points": _points((close - before) / divisor),
+                     "pricePct": float(((close / before - 1) * 100).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP))})
     rows.sort(key=lambda r: (-r["points"], r["code"]))
     return {**common, "status": "AVAILABLE", "reason": None, "estimate": estimate,
             "sumOfContributionsPoints": _points(sum_end / divisor - sum_start / divisor),
