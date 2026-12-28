@@ -123,6 +123,7 @@ import argus_ai_usage_store
 import argus_ai_usage_runtime
 import jp_market_internals
 import jp_index_contribution  # 2026-10-17: Nikkei 225 contributions by member
+import jp_index_factor_changes  # 2026-12-28: announced factor changes after the weight table
 import jp_index_price_factors  # 2026-10-20: official price adjustment factors (owner file)
 import argus_us_price_quality  # 2026-10-20: US price lamp by coverage/source time (pure)
 import argus_level_map_backfill  # 2026-10-21: EPS backfill position and set-aside dates (pure)
@@ -42983,12 +42984,26 @@ def _jp_dividend_warm(member_codes):
             store["lastError"] = "persist_" + type(exc).__name__
 
 
+def _jp_dividend_keep_closes(member_closes):
+    """Save the newest session's closes for the estimate. 2026-12-28: they were
+    set in memory only and written with the weekly company reads, so a restart
+    went back to an old session (12/17 on 12/28)."""
+    store = _JP_DIVIDEND_STORE
+    if not store["restoreAttempted"]:
+        _jp_dividend_restore()
+    day = max((d for d, values in (member_closes or {}).items() if values), default=None)
+    if day is None or day <= str((store.get("closes") or {}).get("date") or ""):
+        return
+    store["closes"] = {"date": day, "values": dict(member_closes[day])}
+    _jp_dividend_persist()
+
+
 def _jp_ex_dividend_estimates(now_date):
     """{ 'YYYY-MM': estimate } for the coming quarter-end record dates, from stored inputs only."""
     store = _JP_DIVIDEND_STORE
     if not store["restoreAttempted"]:
         _jp_dividend_restore()
-    factors = ((_JP_INDEX_PROXY.get("factors") or {}).get("factors")) or {}
+    factors = _jp_index_factors_on(str((store.get("closes") or {}).get("date") or ""))
     closes = (store.get("closes") or {}).get("values") or {}
     nikkei = (_JP_MARKET_ENGINE_INDEX_OHLCV_CACHE.get("^N225") or {}).get("data") or []
     index_close = float(nikkei[-1]["close"]) if nikkei and nikkei[-1].get("close") else None
@@ -42998,11 +43013,23 @@ def _jp_ex_dividend_estimates(now_date):
     for record_day in argus_ex_dividend.next_record_days(now_date):
         result = argus_ex_dividend.estimate(
             record_day=record_day, factors=factors, closes=closes,
+            dividend_factors=_jp_index_factors_on(record_day.isoformat()),
             disclosures=store["rows"], index_close=index_close)
         result["closesAsOf"] = (store.get("closes") or {}).get("date")
         result["disclosuresStored"] = len(store["rows"])
         out[record_day.strftime("%Y-%m")] = result
     return out
+
+
+def _jp_index_factors_on(day, base=None):
+    """{code: factor} for that day's members: the weight table's factors with
+    every change Nikkei announced after the table (2026-12-28)."""
+    base = base if base is not None else ((_JP_INDEX_PROXY.get("factors") or {}).get("factors") or {})
+    if not base or not day:
+        return {}
+    as_of = _JP_INDEX_PROXY.get("weightsAsOf")
+    members = jp_market_level_map.constituents_on(day, base, as_of, _nikkei225_constituent_changes() or {})[0]
+    return jp_index_factor_changes.factors_on(day, base, as_of, _nikkei225_factor_changes(), members)
 
 
 def _jp_index_keep_member_closes(day, bars, factors):
@@ -43100,12 +43127,15 @@ def _jp_index_contribution_for(start, end, index_rows):
             index_close={str(r.get("date"))[:10]: r.get("close") for r in index_rows or []},
             derived_factors=official["factors"], names=names, factors_as_of=official["asOf"],
             factor_basis=jp_index_price_factors.FACTOR_BASIS)
-    result = jp_index_contribution.period(
+    announced = _nikkei225_factor_changes()
+    return jp_index_contribution.period(
         start=start, end=end, members_start=members[start], members_end=members[end],
         closes=_JP_INDEX_PROXY.get("memberCloses") or {},
         index_close={str(r.get("date"))[:10]: r.get("close") for r in index_rows or []},
-        derived_factors=base, names=names, factors_as_of=as_of)
-    return result
+        derived_factors=_jp_index_factors_on(start, base), end_factors=_jp_index_factors_on(end, base),
+        split_codes=jp_index_factor_changes.splits_between(start, end, announced), names=names,
+        factors_as_of=jp_index_factor_changes.latest_applied(end, as_of, announced),
+        factor_basis=jp_index_factor_changes.FACTOR_BASIS)
 
 
 def _jp_index_proxy_warm(nikkei_rows):
@@ -43144,8 +43174,14 @@ def _jp_index_proxy_warm(nikkei_rows):
         factors = _JP_INDEX_PROXY["factors"]
         sessions = sorted({str(row.get("date") or "")[:10] for row in (nikkei_rows or [])
                            if row.get("date") and row.get("close")}, reverse=True)
-        pending = [day for day in sessions if day not in _JP_INDEX_PROXY["history"]
-                   and day >= (table["asOf"])][:_JP_INDEX_PROXY_BACKFILL_PER_WARM]
+        # 2026-12-28: a session built from other factors than its own day's (the
+        # table's, before the announced changes were applied) is built again;
+        # it keeps its old row until the new one is complete.
+        history = _JP_INDEX_PROXY["history"]
+        day_factors = {day: _jp_index_factors_on(day, factors.get("factors") or {})
+                       for day in sessions[:_JP_INDEX_PROXY_HISTORY_LIMIT] if day >= table["asOf"]}
+        pending = [day for day in day_factors if (history.get(day) or {}).get("factorIdentity")
+                   != jp_index_factor_changes.identity(day_factors[day])][:_JP_INDEX_PROXY_BACKFILL_PER_WARM]
         close_by_day = {str(row.get("date"))[:10]: row.get("close") for row in (nikkei_rows or [])}
         member_closes = _JP_INDEX_PROXY.setdefault("memberCloses", {})
         recent = sessions[:_JP_INDEX_MEMBER_CLOSE_DAYS]
@@ -43165,18 +43201,18 @@ def _jp_index_proxy_warm(nikkei_rows):
             if not values:
                 continue
             closes = {_nk225_code_key(code): _q_close(row) for code, row in bars.items()}
-            if not _JP_DIVIDEND_STORE.get("closes") or day >= str(_JP_DIVIDEND_STORE["closes"].get("date") or ""):
-                _JP_DIVIDEND_STORE["closes"] = {"date": day, "values": {
-                    code: closes[code] for code in (factors.get("factors") or {})
-                    if isinstance(closes.get(code), (int, float))}}
             proxy = argus_index_valuation_proxy.proxy_valuation(
-                factors=factors, closes=closes,
+                factors={**factors, "factors": day_factors[day],
+                         "asOf": jp_index_factor_changes.latest_applied(
+                             day, _JP_INDEX_PROXY["weightsAsOf"], _nikkei225_factor_changes())},
+                closes=closes,
                 forecast_eps={k: v.get("FwdEPS") for k, v in values.items()},
                 actual_eps={k: v.get("EPS") for k, v in values.items()},
                 index_close=float(close_by_day[day]), date=day,
                 available_from=_ai_now_iso(), known_at=_ai_now_iso(),
                 source_ref="argus:index-valuation-proxy:jquants+nikkei-weights")
-            _JP_INDEX_PROXY["history"][day] = _jp_index_proxy_compact(proxy)
+            history[day] = {**_jp_index_proxy_compact(proxy),
+                            "factorIdentity": jp_index_factor_changes.identity(day_factors[day])}
         for day in sorted(member_closes)[:-_JP_INDEX_MEMBER_CLOSE_DAYS]:
             del member_closes[day]
         if len(_JP_INDEX_PROXY["history"]) > _JP_INDEX_PROXY_HISTORY_LIMIT:
@@ -43186,6 +43222,7 @@ def _jp_index_proxy_warm(nikkei_rows):
                                lastError=None, lastErrorReason=None)
         _jp_index_proxy_persist()
         try:
+            _jp_dividend_keep_closes(member_closes)
             _jp_dividend_warm(sorted((factors.get("factors") or {})))
         except Exception as exc:
             _JP_DIVIDEND_STORE["lastError"] = "warm_" + type(exc).__name__
@@ -43223,6 +43260,15 @@ def _level_map_history_path():
 
 _NIKKEI225_CHANGES_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "ops", "calendar",
                                        "nikkei225_constituent_changes.json")
+
+
+_NIKKEI225_FACTOR_CHANGES_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "ops", "calendar",
+                                              "nikkei225_factor_changes.json")
+
+
+def _nikkei225_factor_changes():
+    """Price adjustment factor changes Nikkei announced (each notice read by hand)."""
+    return jp_index_factor_changes.load(_NIKKEI225_FACTOR_CHANGES_PATH)
 
 
 def _nikkei225_constituent_changes():
