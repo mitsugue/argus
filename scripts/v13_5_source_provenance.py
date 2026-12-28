@@ -18,7 +18,7 @@ from typing import Any, Dict, Mapping, Optional
 
 
 SCHEMA = "argus-v13-5-source-provenance-v1"
-PRODUCT_VERSION = "v13.9.56"
+PRODUCT_VERSION = "v13.9.57"
 ACCEPTED_V13_SOURCE = "32adf932bbcf10ff7e90a5d3c2ea5d7700d52143"
 ACCEPTED_V13_TREE = "be11f4d0b740654670b054c8cc97f44bb4d1ef61"
 CANONICAL_REMOTE = "https://github.com/mitsugue/argus.git"
@@ -768,8 +768,10 @@ AUTHORIZED_EXTENSION_PATHS = frozenset({
     "argus_index_valuation_proxy.py",
     "test_argus_index_valuation_proxy.py",
     "test_jp_index_factor_changes.py",
+    "test_jp_index_factor_watch.py",
     "ops/calendar/nikkei225_factor_changes.json",
     "jp_index_factor_changes.py",
+    "jp_index_factor_watch.py",
     "scripts/check_argus_mission_timer.sh",
     "scripts/caos_watchtower_worker.py",
     "scripts/argus_mission_tick.py",

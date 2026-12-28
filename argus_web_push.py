@@ -133,6 +133,43 @@ def us_price_stall_proposals(note, now):
              'hash': '#settings', 'due': at, 'expires': at + SECURITY_INTERVAL_SECONDS}]
 
 
+# 2026-12-28 (owner, 係数の見張り): a Nikkei factor change that was never entered
+# left the contributions without numbers for three months. The watch
+# (jp_index_factor_watch) tells every enabled device once, in the daytime, and
+# again every seven days until the change is entered.
+NIKKEI_FACTOR_HOURS = range(8, 21)
+NIKKEI_FACTOR_REPEAT_DAYS = 7
+
+
+def nikkei_factor_proposals(note, now, names=None):
+    """At most one notice for the changes the watch found; [] outside 8:00-20:59 JST."""
+    if not isinstance(note, dict):
+        return []
+    local = datetime.fromtimestamp(now, _JST)
+    try:
+        since = datetime.strptime(str(note.get('since')), '%Y-%m-%d').date()
+    except ValueError:
+        return []
+    age = (local.date() - since).days
+    if local.hour not in NIKKEI_FACTOR_HOURS or age < 0:
+        return []
+    codes = sorted({code for row in note.get('changes') or () for code in row.get('splitCodes') or ()}
+                   | set(note.get('membersWithoutFactor') or ()))
+    labels = [' '.join(filter(None, (code, str((names or {}).get(code) or '')[:20]))) for code in codes[:3]]
+    if labels:
+        what = '、'.join(labels) + (f' ほか{len(codes) - 3}銘柄' if len(codes) > 3 else '') + 'の変更が、まだ入っていません。'
+    elif note.get('changes'):
+        what = '日経平均の計算が合わなくなりました。銘柄の入れ替えか係数の変更が、まだ入っていません。'
+    else:
+        what = f'株価が2日続けて無い銘柄が{int(note.get("membersWithoutPrice") or 0)}つあります。銘柄の入れ替えかもしれません。'
+    body = (f'{since.month}/{since.day}から: {what}'
+            '「日経平均を動かした銘柄」とPERの推計がずれます。'
+            'Claudeのチャットで「日経の係数を足して」と伝えてください。')
+    return [{'key': f'nikkei-factor:{since}:{age // NIKKEI_FACTOR_REPEAT_DAYS}', 'kind': 'security',
+             'title': 'ARGUS 警報｜日経平均の係数の足し忘れ', 'body': body,
+             'hash': '#settings', 'due': now, 'expires': now + SECURITY_INTERVAL_SECONDS}]
+
+
 def _per_kind(events, limit=20):
     """Up to `limit` events of each kind, so a burst of news never pushes a stock move out (2026-10-23)."""
     seen = {}
