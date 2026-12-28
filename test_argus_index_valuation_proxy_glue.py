@@ -349,3 +349,58 @@ def test_a_failed_rebuild_keeps_the_old_session(lane, monkeypatch):
     monkeypatch.setattr(scanner, "_jq_valuation_for_date", lambda *a, **k: {})
     scanner._jp_index_proxy_warm(lane["rows"])
     assert state["history"]["2026-09-02"] == old
+
+
+_WATCH_WIRED = pytest.mark.skipif(not hasattr(scanner, "_jp_index_factor_watch_run"),
+                                  reason="the server wiring is released right after its modules")
+
+
+def _split_on_the_second(monkeypatch, announced):
+    """1005 is split 1:2 on 9/2: half the price, twice the factor, the same index."""
+    monkeypatch.setattr(scanner, "_nikkei225_factor_changes", lambda: announced)
+    monkeypatch.setattr(scanner, "_nikkei225_constituent_changes", lambda: {"rows": []})
+    whole = scanner._jq_all_for_date
+
+    def bars(day, headers, *args, **kwargs):
+        rows = whole(day, headers, *args, **kwargs)
+        if day == "2026-09-02":
+            rows["10050"].update(C=rows["10050"]["C"] / 2, AdjFactor=0.5)
+        return rows
+    monkeypatch.setattr(scanner, "_jq_all_for_date", bars)
+
+
+@_WATCH_WIRED
+def test_a_split_that_was_not_entered_is_noted_saved_and_cleared_once_entered(lane, monkeypatch, tmp_path):
+    announced = {"rows": []}
+    _split_on_the_second(monkeypatch, announced)
+    scanner._jp_index_proxy_warm(lane["rows"])
+    state = lane["state"]
+    note = state["factorWatch"]
+    assert note["since"] == "2026-09-02" and note["changes"][0]["splitCodes"] == ["1005"]
+    saved = json.load(open(scanner._jp_index_proxy_path(), encoding="utf-8"))
+    assert saved["factorWatch"]["missing"] == note and saved["memberSplits"] == {"2026-09-02": {"1005": 0.5}}
+    announced["rows"] = [{"effective": "2026-09-02", "code": "1005", "from": 0.5, "to": 1.0, "kind": "SPLIT"}]
+    scanner._jp_index_proxy_warm(lane["rows"])
+    assert state["factorWatch"] is None and state["factorWatchError"] is None and state["status"] == "AVAILABLE"
+
+
+@_WATCH_WIRED
+def test_a_failing_watch_never_stops_the_lane(lane, monkeypatch):
+    monkeypatch.setattr(scanner.jp_index_factor_watch, "note", lambda **kwargs: 1 / 0)
+    scanner._jp_index_proxy_warm(lane["rows"])
+    assert lane["state"]["status"] == "AVAILABLE" and lane["state"]["factorWatchError"] == "ZeroDivisionError"
+
+
+@_WATCH_WIRED
+def test_the_note_reaches_the_notices_with_the_company_name(monkeypatch):
+    sent, asked = [], []
+    monkeypatch.setattr(scanner, "_JP_INDEX_PROXY", {"factorWatch": {
+        "since": "2026-09-02", "changes": [{"splitCodes": ["1005"]}], "membersWithoutFactor": [], "membersWithoutPrice": 0}})
+    monkeypatch.setattr(scanner, "_jq_name_for",
+                        lambda code, allow_provider_fetch=True: asked.append(allow_provider_fetch) or "試験社")
+    monkeypatch.setattr(scanner.argus_web_push, "configuration", lambda env: {"configured": True})
+    monkeypatch.setattr(scanner.argus_web_push, "nikkei_factor_proposals",
+                        lambda note, now, names: [{"key": "k", "names": names, "since": note["since"]}])
+    monkeypatch.setattr(scanner._WEB_PUSH, "tick", sent.extend)
+    scanner._web_push_tick()
+    assert {"key": "k", "names": {"1005": "試験社"}, "since": "2026-09-02"} in sent and asked == [False]
