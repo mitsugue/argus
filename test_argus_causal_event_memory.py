@@ -631,6 +631,35 @@ def test_analog_retrieval_cost_is_bounded(tmp_path):
 T3 = "2026-08-22T03:00:00Z"     # 4 days after T2 — beyond the 3-day streak floor
 
 
+def test_analog_search_reads_what_was_known_then_without_rebuilding_events(tmp_path, monkeypatch):
+    # 2026-12-28: each candidate event was rebuilt and copied whole, so the news
+    # list took over 20 s after every append and showed 取得できません on opening.
+    prior = _analog_event("prior", "2026-06-01T02:34:00Z", {"ratesRegime": "HIGH"})
+    current = _analog_event("current", T1, {"ratesRegime": "HIGH"})
+    _, base = ledger_state(tmp_path / "base", prior, current)
+    view = cem.event_view(base["events"]["prior"])
+    assessment = cem.build_assessment(
+        event=view, hypothesis_id=view["causalHypotheses"][0]["hypothesisId"],
+        evaluated_at=T2, evidence=[], attribution_mode="ATTRIBUTION_UNCERTAIN",
+        code_identity="test")
+    _, state = ledger_state(tmp_path / "later", prior, current, assessment)
+    raw = state["events"]["prior"]
+    for as_of in (T1, T2):
+        expected = cem.event_view_at(raw, as_of=as_of)
+        row = cem.retrieve_analogs(state, event_id="current", as_of=as_of)["analogs"][0]
+        assert (row["candidateEventId"], row["episodeId"], row["origin"]) == (
+            expected["eventId"], expected["episodeId"], expected["origin"])
+        assert row["currentStatus"] == expected["currentStatus"]
+        assert row["initialSeverity"] == expected["initialSeverity"]
+    rebuilt = []
+    original = cem.event_view_at
+    monkeypatch.setattr(cem, "event_view_at", lambda event, *, as_of: (
+        rebuilt.append(event["eventId"]) or original(event, as_of=as_of)))
+    cem._ANALOG_CACHE.clear()
+    cem.retrieve_analogs(state, event_id="current", as_of=T2)
+    assert rebuilt == ["current"]
+
+
 def _all_contradicting_evidence(at):
     return [
         {"variable": "oil_price", "relation": "CONTRADICTING",
