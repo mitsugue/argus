@@ -168,7 +168,8 @@ assert.ok(priceLine(renderStrip([])).includes('更新失敗・遅延 · 10/5 09:
 stripLive={quote:{...liveQuote,sessionOpen:false,tradedAt:'2026-10-05T06:30:00Z'},futures:null};
 assert.ok(priceLine(renderStrip([])).includes('<small>10/5 大引け</small>'));
 stripLive={quote:null,futures:null};
-assert.ok(priceLine(renderStrip([])).includes('<small>前日終値</small>'));
+// 2026-12-29: the close names its day; on the evening of that day 「前日終値」 was wrong.
+assert.ok(priceLine(renderStrip([])).includes('<small>10/2 大引け</small>'));
 console.log('日経平均の右はリアルタイムなら無し・遅延だけ「遅延」 PASS');
 
 // Owner request 2026-10-22: one line under the tiles says which close the three numbers used;
@@ -441,3 +442,43 @@ console.log('自分の銘柄の保留は日本語の短い表示・判断は変�
 }
 assert.equal(d.friendlyEventText('US JOLTS Job Openings'), '米求人件数(JOLTS)');
 console.log('市場の現在位置の予定も日本語で出す PASS');
+
+// Owner check 2026-12-29: the edition of 12/28 16:11 was written before the comparison held the
+// 12/28 close, and the strip kept 5日で-0.4% (12/25 closes) until the next morning. The current
+// reply's closes are used as soon as they hold a later session; an older or partial one never is.
+{
+  const closes = [58200, 58033.11, 59765.96, 60482.35, 61438.76, 61013.6, 60196.63, 60615.39, 60245.04, 59947.27];
+  const dates = ['2026-12-15', '2026-12-16', '2026-12-17', '2026-12-18', '2026-12-21', '2026-12-22', '2026-12-23', '2026-12-24', '2026-12-25', '2026-12-28'];
+  const lead = Array.from({ length: 12 }, (_, i) => ({ date: `2026-11-${String(i + 10).padStart(2, '0')}`, value: 60000 + 300 * Math.sin(i) }));
+  const all = [...lead, ...closes.map((value, i) => ({ date: dates[i], value }))];
+  const doc = end => ({ unit: 'JPY_INDEX_POINTS', actualAnchorPrice: all[end].value, anchorDate: all[end].date,
+    actual: all.slice(end - 20, end + 1).map((p, i) => ({ ...p, offsetSessions: i - 20 })) });
+  const saved = doc(20), latest = doc(21);
+  assert.equal(d.newestComparison(saved, latest), latest);
+  assert.equal(d.newestComparison(latest, saved), latest, 'an older reply never replaces the edition');
+  assert.equal(d.newestComparison(saved, { ...saved }), saved, 'the same day keeps the edition');
+  for (const bad of [null, undefined, { ...latest, actual: latest.actual.slice(-10) }, { ...latest, actual: undefined },
+    { ...latest, anchorDate: '2026-12-29' }, { ...latest, anchorDate: undefined },
+    { ...latest, unit: 'ANCHOR_100', actualAnchorPrice: 0 }])
+    assert.equal(d.newestComparison(saved, bad), saved, JSON.stringify(bad)?.slice(0, 80));
+  assert.equal(d.newestComparison(undefined, latest), undefined, 'without an edition the preparing display stands');
+  const editionBrief = { calculationSnapshots: { '5': { comparison: saved,
+    marketFeatureSnapshot: { features: [{ seriesId: 'vix.level', date: '2026-12-24', value: 14.82 }] } } }, chips: { nextEvent: '' } };
+  const render = document => {
+    const ctx = { ...stripContext, exports: {}, require(name) {
+      if (name.includes('/hooks/')) return { useNikkeiLive: () => ({ quote: null, futures: null }), nikkeiLiveCurrent: q => !!q,
+        useJapanMarketComparison: () => ({ document, levelMap: null }), useForecastTrackRecord: () => null };
+      return stripContext.require(name); } };
+    vm.runInNewContext(ts.transpileModule(fs.readFileSync('src/components/today/TodayDecisionStrip.tsx', 'utf8'),
+      { compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX, esModuleInterop: true } }).outputText, ctx);
+    return renderToStaticMarkup(React.createElement(ctx.exports.TodayDecisionStrip, { brief: editionBrief }));
+  };
+  const before = render(null), after = render(latest);
+  assert(before.includes('5日で-0.4%') && before.includes('上の3つは12/25終値で計算') && before.includes('12/25 大引け'), before);
+  assert(after.includes('5日で-2.4%') && after.includes('上の3つは12/28終値で計算') && after.includes('12/28 大引け'), after);
+  assert(/data-lean="head" data-row="trend"/.test(after) && /data-lean="neutral" data-row="trend"/.test(before), after);
+  // A one-day fall of 2% or more raises the tile the same evening.
+  const fall = { ...latest, actual: latest.actual.map(p => p.offsetSessions === 0 ? { ...p, value: 58700 } : p) };
+  assert(!before.includes('一段上げ') && render(fall).includes('一段上げ'));
+  console.log('Today の数字はいちばん新しい終値で計算する PASS');
+}
