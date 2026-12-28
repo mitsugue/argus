@@ -1276,6 +1276,22 @@ def event_view_at(event: Mapping[str, Any], *, as_of: str) -> Dict[str, Any]:
     return event_view(reconstructed)
 
 
+def _first_revision_at(event: Mapping[str, Any], cutoff: dt.datetime) -> Optional[Mapping[str, Any]]:
+    """The first revision knowable at ``cutoff`` (not copied: read only)."""
+    return next((row for row in event.get("revisions") or []
+                 if _parse_time(row["knownAt"], "revision_known_at") <= cutoff), None)
+
+
+def _status_at(event: Mapping[str, Any], cutoff: dt.datetime) -> str:
+    """The status ``event_view_at`` gives at the same cutoff."""
+    assessments = [row for row in event.get("assessments") or []
+                   if _parse_time(row["evaluatedAt"], "assessment_known_at") <= cutoff]
+    if assessments:
+        return assessments[-1]["eventStatus"]
+    return [row for row in event.get("revisions") or []
+            if _parse_time(row["knownAt"], "revision_known_at") <= cutoff][-1]["status"]
+
+
 def all_event_views(state: Mapping[str, Any]) -> List[Dict[str, Any]]:
     views = [event_view(value) for value in (state.get("events") or {}).values()
              if value.get("revisions")]
@@ -1474,54 +1490,57 @@ def retrieve_analogs(state: Mapping[str, Any], *, event_id: str, as_of: str,
         _ANALOG_CACHE_STATS["misses"] += 1
     started = time.perf_counter()
     current_paths = {row["pathKey"] for row in current["causalHypotheses"]}
-    by_episode: Dict[str, Dict[str, Any]] = {}
+    current_entities = {_slug(value) for value in current["entities"]}
+    current_countries = {_slug(value) for value in current["countries"]}
+    current_themes = {_slug(value) for value in current["themes"]}
+    by_episode: Dict[str, Tuple[Dict[str, Any], Mapping[str, Any]]] = {}
     for candidate_raw in list((state.get("events") or {}).values())[-MAX_ANALOG_CANDIDATES:]:
-        try:
-            candidate = event_view_at(candidate_raw, as_of=as_of)
-        except ValueError:
+        if candidate_raw["eventId"] == event_id:
             continue
-        if candidate["eventId"] == event_id or \
-                _parse_time(candidate["firstSeenAt"], "candidate_first_seen") >= cutoff:
+        # 2026-12-28: this read only the first revision known at the cutoff and
+        # the status then, but rebuilt and copied each whole event to get them:
+        # 0.4 s an event, 23 s for the news list after every ledger append.
+        first = _first_revision_at(candidate_raw, cutoff)
+        if first is None or first["eventFamily"] != current["eventFamily"]:
             continue
-        family_match = candidate["eventFamily"] == current["eventFamily"]
-        candidate_paths = {row["pathKey"] for row in candidate["causalHypotheses"]}
-        path_similarity = _jaccard(current_paths, candidate_paths)
+        path_similarity = _jaccard(
+            current_paths, {row["pathKey"] for row in first["causalHypotheses"]})
+        # A text-identical but regime-mismatched event receives no hidden boost.
+        if path_similarity == 0 or \
+                _parse_time(first["firstSeenAt"], "candidate_first_seen") >= cutoff:
+            continue
         entity_similarity = max(
-            _jaccard(map(_slug, current["entities"]), map(_slug, candidate["entities"])),
-            _jaccard(map(_slug, current["countries"]), map(_slug, candidate["countries"])))
-        theme_similarity = _jaccard(map(_slug, current["themes"]),
-                                    map(_slug, candidate["themes"]))
+            _jaccard(current_entities, map(_slug, first["entities"])),
+            _jaccard(current_countries, map(_slug, first["countries"])))
+        theme_similarity = _jaccard(current_themes, map(_slug, first["themes"]))
         regime_similarity = _regime_similarity(current["regimeContext"],
-                                                candidate["regimeContext"])
-        severity_similarity = 1.0 if candidate["initialSeverity"] == \
+                                                first["regimeContext"])
+        severity_similarity = 1.0 if first["initialSeverity"] == \
             current["initialSeverity"] else 0.0
-        score = (0.30 * float(family_match) + 0.25 * path_similarity
+        score = (0.30 + 0.25 * path_similarity
                  + 0.10 * entity_similarity + 0.10 * theme_similarity
                  + 0.20 * regime_similarity + 0.05 * severity_similarity)
-        # A text-identical but regime-mismatched event receives no hidden boost.
-        if not family_match or path_similarity == 0:
-            continue
-        outcomes = [row for row in candidate_raw.get("outcomes") or []
-                    if _parse_time(row["knownAt"], "outcome_known_at") <= cutoff]
         row = {
-            "candidateEventId": candidate["eventId"],
-            "episodeId": candidate["episodeId"],
+            "candidateEventId": candidate_raw["eventId"],
+            "episodeId": candidate_raw["episodeId"],
             "similarity": round(score, 4),
             "regimeSimilarity": round(regime_similarity, 4),
-            "eventFamilyMatch": family_match,
+            "eventFamilyMatch": True,
             "causalPathSimilarity": round(path_similarity, 4),
             "entitySimilarity": round(entity_similarity, 4),
             "themeSimilarity": round(theme_similarity, 4),
-            "initialSeverity": candidate["initialSeverity"],
-            "origin": candidate["origin"],
-            "currentStatus": candidate["currentStatus"],
-            "outcomeWindows": copy.deepcopy(outcomes),
+            "initialSeverity": first["initialSeverity"],
+            "origin": first["origin"],
         }
-        prior = by_episode.get(candidate["episodeId"])
-        if prior is None or row["similarity"] > prior["similarity"]:
-            by_episode[candidate["episodeId"]] = row
-    rows = sorted(by_episode.values(), key=lambda row: (
-        -row["similarity"], row["candidateEventId"]))[:max(1, min(limit, MAX_ANALOG_RESULTS))]
+        prior = by_episode.get(row["episodeId"])
+        if prior is None or row["similarity"] > prior[0]["similarity"]:
+            by_episode[row["episodeId"]] = (row, candidate_raw)
+    chosen = sorted(by_episode.values(), key=lambda pair: (
+        -pair[0]["similarity"], pair[0]["candidateEventId"]))[:max(1, min(limit, MAX_ANALOG_RESULTS))]
+    rows = [{**row, "currentStatus": _status_at(raw, cutoff),
+             "outcomeWindows": [copy.deepcopy(item) for item in raw.get("outcomes") or []
+                                if _parse_time(item["knownAt"], "outcome_known_at") <= cutoff]}
+            for row, raw in chosen]
     origin_counts = {origin: sum(1 for row in rows if row["origin"] == origin)
                      for origin in ORIGINS}
     scored = [row for row in rows if row["outcomeWindows"]]
