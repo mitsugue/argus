@@ -94,6 +94,21 @@ export function externalPriceNotes(doc: FutureMapDoc | null, chart: ResearchChar
     .sort((a, b) => a.start.localeCompare(b.start) || a.end.localeCompare(b.end) || b.high - a.high);
 }
 
+/** 予想の言葉の線。最後の終値から始め、これからの点だけを結ぶ。動画の線とはつながない。 */
+export function wordLines(doc: FutureMapDoc | null, chart: ResearchChart) {
+  const last = chart.points.at(-1);
+  if (!last) return [];
+  return (doc?.wordLines ?? []).flatMap((line, index) => {
+    if (typeof line?.id !== 'string' || typeof line.label !== 'string' || !Array.isArray(line.points)) return [];
+    const points = line.points.filter(p => day(p.date) && p.date > chart.today && p.date > last.date && p.date <= chart.end
+      && positive(p.price) && positive(p.low) && positive(p.high) && p.low <= p.price && p.price <= p.high)
+      .map(p => ({ at: dayNumber(p.date), date: p.date, price: p.price, low: p.low, high: p.high, said: p.said === true, label: p.label || '' }))
+      .sort((a, b) => a.at - b.at);
+    return points.length ? [{ id: line.id, label: line.label, index,
+      points: [{ at: dayNumber(last.date), date: last.date, price: last.close, low: last.close, high: last.close, said: false, label: '' }, ...points] }] : [];
+  });
+}
+
 /** 欠けたEPSをまたいで線をつながない。 */
 export function perSegments(chart: ResearchChart, multiple: number) {
   const points = chart.points.map(p => ({ date: p.date, value: p.eps === null ? null : p.eps * multiple }));

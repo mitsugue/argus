@@ -121,3 +121,20 @@ assert.ok(noteHtml.includes('>話に出た価格</span>')&&noteHtml.includes('72
 assert.ok(noteHtml.includes('90,000円 遠い価格</li>')&&!noteHtml.includes('終わった')&&!noteHtml.includes('NaN'));
 assert.ok(!html.includes('nr-note-line')&&!html.includes('nr-note-list')&&!html.includes('>話に出た価格</span>'),'価格の話が無い表では何も足さない');
 console.log('話に出た価格の線・一覧 PASS');
+
+// 2026-12-31: 予想の言葉の線。最後の終値から、これからの点だけを結ぶ。見方ごとに別の線。
+const wp=(date,price,said,label)=>({date,price,low:price*.97,high:price*1.03,said,label});
+const withWords={...future,wordLines:[{id:'w1',label:'3人の見方',points:[wp('2026-10-03',69000,true,'過ぎた点'),wp('2026-10-30',71000,true,'天井'),wp('2026-12-10',67000,false,'落ちやすい')]},
+ {id:'w2',label:'1人の別の見方',points:[wp('2026-11-20',64000,false,null)]},{id:'w3',label:'全部過ぎた',points:[wp('2026-10-05',64000,false,'今日')]},
+ {id:'w4',label:'壊れた',points:[{...wp('2026-11-20',64000,false,'x'),low:65000}]}]};
+const words=lib.wordLines(withWords,chart);
+assert.equal(JSON.stringify(words.map(l=>[l.id,l.points.map(p=>p.price)])),JSON.stringify([['w1',[68309,71000,67000]],['w2',[68309,64000]]]),'最後の終値から始め、過ぎた点と不正な点は結ばない');
+assert.equal(lib.wordLines(future,chart).length,0);assert.equal(lib.wordLines(null,chart).length,0);
+assert.equal(JSON.stringify(lib.externalPoints(withWords,chart)),JSON.stringify(points),'動画の線の点は変わらない');
+const wordHtml=renderToStaticMarkup(React.createElement(components.NikkeiResearchChartView,{chart,future:withWords}));
+assert.equal(count(wordHtml,'class="nr-word-line"'),2);assert.equal(count(wordHtml,'class="nr-word-band"'),1);
+assert.equal(count(wordHtml,'class="nr-word-point is-said"'),1);assert.equal(count(wordHtml,'class="nr-word-point"'),2);
+assert.ok(wordHtml.includes('>3人の見方</span>')&&wordHtml.includes('〜10/30 · 天井 71,000円</li>')&&wordHtml.includes('〜12/10 · 落ちやすい</li>'),'向きだけの点は金額を書かない');
+assert.ok(!wordHtml.includes('過ぎた')&&!wordHtml.includes('壊れた')&&!wordHtml.includes('NaN'));
+assert.ok(!html.includes('nr-word'),'言葉の線が無い表では何も足さない');
+console.log('予想の言葉の線 PASS');

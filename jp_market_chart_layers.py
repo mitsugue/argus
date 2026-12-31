@@ -165,7 +165,8 @@ def snapshot(rows, eps_records, morning, candidates, *, now_iso):
     now = datetime.fromisoformat(now_iso.replace('Z', '+00:00'))
     today = now.astimezone(timezone(timedelta(hours=9))).date()
     start = (today - timedelta(days=184)).isoformat()
-    end = (today + timedelta(days=92)).isoformat()
+    # 2026-12-31: 予想の言葉の線(1年先まで)が入る幅。最初に映る範囲は画面側が決める。
+    end = (today + timedelta(days=400)).isoformat()
     today_s = today.isoformat()
     morning = morning if levels.morning_input_usable(morning) else None
     # 当日の未確定足は使わない。寄付前から見える値は前営業日終値。

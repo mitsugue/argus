@@ -272,3 +272,26 @@ def test_price_notes_are_listed_apart_from_the_rows_and_validated():
     for bad in ({}, "x", [note, note], [dict(note, id="n%d" % i) for i in range(f.MAX_NOTES + 1)]):
         with pytest.raises(f.FutureMapError):
             f.validate({**doc, "priceNotes": bad})
+
+
+def test_word_lines_are_kept_apart_and_validated():
+    # 2026-12-31 (owner): spoken views become lines, one per differing view.
+    assert f.validate(DOC)["wordLines"] == []
+    point = {"date": "2027-01-15", "price": 62188, "low": 60000, "high": 64000, "said": True, "label": "ここが天井"}
+    later = dict(point, date="2027-03-31", price=61000, said=False, label=None)
+    line = {"id": "w1", "label": "3人の見方", "sources": ["src_a", "src_c"], "points": [point, later]}
+    doc = {**copy.deepcopy(DOC), "wordLines": [line]}
+    public = f.validate(doc)
+    assert "src_" not in json.dumps(public) and public["rows"] == f.validate(DOC)["rows"]
+    assert public["wordLines"] == [{"id": "w1", "label": "3人の見方", "points": [
+        {"date": "2027-01-15", "price": 62188.0, "low": 60000.0, "high": 64000.0, "said": True, "label": "ここが天井"},
+        {"date": "2027-03-31", "price": 61000.0, "low": 60000.0, "high": 64000.0, "said": False, "label": None}]}]
+    assert f.for_display(public, "2027-01-01")["wordLines"] == public["wordLines"]
+    for bad in ({"price": 0}, {"low": 63000}, {"high": float("inf")}, {"said": 1}, {"date": "1月"},
+                {"label": "あ" * (f.MAX_NOTE_TEXT + 1)}, {"date": "2027-04-01"}):
+        with pytest.raises(f.FutureMapError):
+            f.validate({**doc, "wordLines": [dict(line, points=[dict(point, **bad), later])]})
+    for bad in ({}, [line, line], [dict(line, points=[])], [dict(line, label="")],
+                [dict(line, id="w%d" % i) for i in range(f.MAX_WORD_LINES + 1)]):
+        with pytest.raises(f.FutureMapError):
+            f.validate({**doc, "wordLines": bad})
