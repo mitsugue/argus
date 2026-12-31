@@ -23,6 +23,8 @@ MAX_ROWS = 80          # 2026-12-20: 出どころを4つ足すため(owner)
 MAX_TEXT = 40
 MAX_NOTES = 12         # price notes on the chart (owner 2026-12-27)
 MAX_NOTE_TEXT = 14
+MAX_WORD_LINES = 4     # lines drawn from spoken views (owner 2026-12-31)
+MAX_WORD_POINTS = 12
 KEEP_PAST_DAYS = 14
 LEAD_ROWS = 4          # rows shown first
 LONG_DAYS = 45         # a longer period is a long view, not one of the first rows
@@ -79,6 +81,45 @@ def _price_notes(value: Any) -> List[Dict[str, Any]]:
     return sorted(out, key=lambda n: (n["start"], n["end"], n["id"]))
 
 
+def _word_lines(value: Any) -> List[Dict[str, Any]]:
+    """Spoken views as lines, apart from the lines drawn in the videos.
+
+    2026-12-31 (owner): the words under the chart ("easy to fall in Feb-Mar")
+    are drawn as the Nikkei's coming path, one line per differing view. A point
+    is `said` when its price was named; otherwise only the direction was said
+    and the height is a guide from past moves of the same length.
+    """
+    if value is None:
+        return []
+    if not isinstance(value, list) or len(value) > MAX_WORD_LINES:
+        raise FutureMapError("word_lines_invalid")
+    out, seen = [], set()
+    for item in value:
+        if not isinstance(item, Mapping) or not isinstance(item.get("id"), str) or item["id"] in seen:
+            raise FutureMapError("word_line_id_invalid")
+        seen.add(item["id"])
+        points = item.get("points")
+        if not isinstance(points, list) or not 1 <= len(points) <= MAX_WORD_POINTS:
+            raise FutureMapError("word_line_points_invalid")
+        out_points: List[Dict[str, Any]] = []
+        for point in points:
+            if not isinstance(point, Mapping) or not isinstance(point.get("said"), bool):
+                raise FutureMapError("word_line_point_invalid")
+            day = _day(point.get("date"), "word_line_point")
+            if out_points and day <= out_points[-1]["date"]:
+                raise FutureMapError("word_line_order_invalid")
+            price, low, high = (point.get(k) for k in ("price", "low", "high"))
+            if not all(type(v) in (int, float) and 0 < v < float("inf") for v in (price, low, high)) or not low <= price <= high:
+                raise FutureMapError("word_line_price_invalid")
+            out_points.append({"date": day, "price": float(price), "low": float(low), "high": float(high),
+                               "said": point["said"], "label": _text(point.get("label"), "word_line_point_label")})
+        label = _text(item.get("label"), "word_line_label", required=True)
+        if any(len(text or "") > MAX_NOTE_TEXT for text in (label, *(p["label"] for p in out_points))):
+            raise FutureMapError("word_line_label_text_invalid")
+        out.append({"id": item["id"], "label": label, "points": out_points})
+    return out
+
+
 def validate(doc: Mapping[str, Any]) -> Dict[str, Any]:
     """The public form of a future_map.v1 document (sources removed), or FutureMapError."""
     if not isinstance(doc, Mapping) or doc.get("schema") != SCHEMA:
@@ -132,6 +173,7 @@ def validate(doc: Mapping[str, Any]) -> Dict[str, Any]:
                            "label": _text(next_bottom.get("label"), "nextBottomLabel", required=True)}},
         "rows": sorted(out_rows, key=lambda r: (r["start"], r["end"])),
         "priceNotes": _price_notes(doc.get("priceNotes")),
+        "wordLines": _word_lines(doc.get("wordLines")),
         "record": {"scored": scored, "reached": reached},
         "externalViewsOnly": True, "argusValidated": False, "actionAuthority": False}
 

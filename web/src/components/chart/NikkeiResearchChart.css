@@ -72,7 +72,7 @@
 .nr-price-scale-link a {display:block;min-height:44px;padding:10px 0;color:var(--cyan);font-size:13px;line-height:1.7;text-decoration:none}
 
 /* 文字は線・点に重ねずに置く。縁取りは線の近くでも読めるようにするため。 */
-.nr-chart .nr-point-label, .nr-chart .nr-close-label, .nr-chart .nr-line-label, .nr-chart .nr-note-label, .nr-chart .nr-grid-label { paint-order:stroke; stroke:var(--surface); stroke-width:3px; stroke-linejoin:round; }
+.nr-chart .nr-point-label, .nr-chart .nr-close-label, .nr-chart .nr-line-label, .nr-chart .nr-note-label, .nr-chart .nr-word-label, .nr-chart .nr-grid-label { paint-order:stroke; stroke:var(--surface); stroke-width:3px; stroke-linejoin:round; }
 .nr-chart .nr-line-label.is-target { fill:var(--amber); }
 .nr-chart .nr-line-label.is-stop { fill:var(--red); }
 .nr-period-hit { fill:transparent; }
@@ -85,7 +85,7 @@
 .nr-label-leader { stroke:var(--text-sub); stroke-width:.75; opacity:.7; }
 .nr-label-leader.is-target { stroke:var(--amber); }
 .nr-label-leader.is-stop { stroke:var(--red); }
-.nr-line-label, .nr-close-label, .nr-grid-label, .nr-per-text, .nr-label-leader, .nr-per-lines, .nr-note-label, .nr-note-line, .nr-note-band { pointer-events:none; }
+.nr-line-label, .nr-close-label, .nr-grid-label, .nr-per-text, .nr-label-leader, .nr-per-lines, .nr-note-label, .nr-note-line, .nr-note-band, .nr-word, .nr-word-label { pointer-events:none; }
 
 /* 見立ての中で話に出た価格(2026-12-27)。白い点線・黄色の線とは別の色で、結ばない。 */
 .nr-note-line { stroke:var(--event-critical); stroke-width:2; }
@@ -93,3 +93,10 @@
 .nr-chart .nr-note-label { fill:var(--event-critical); }
 .nr-key-note { color:var(--event-critical); }
 .nr-note-list { list-style:none; margin:10px 0 0; padding:0; font-size:12px; line-height:1.7; color:var(--text-main); }
+/* 予想の言葉の線(2026-12-31)。線ごとに色を変える。 */
+.nr-chart .is-word-0 { --word:#a3e635; }.nr-chart .is-word-1 { --word:#f472b6; }.nr-chart .is-word-2 { --word:#fb923c; }.nr-chart .is-word-3 { --word:#cbd5e1; }
+.nr-word-line { fill:none; stroke:var(--word); stroke-width:2.5; stroke-linejoin:round; }
+.nr-word.is-word-1 .nr-word-line, .nr-word.is-word-2 .nr-word-line, .nr-word.is-word-3 .nr-word-line { stroke-dasharray:6 4; }
+.nr-word-band { fill:var(--word); opacity:.09; }
+.nr-word-point { fill:var(--surface); stroke:var(--word); stroke-width:2; }.nr-word-point.is-said { fill:var(--word); }
+.nr-chart .nr-word-label { fill:var(--word); font-weight:700; }.nr-key-word { color:var(--word); }.nr-word-list b { color:var(--word); }

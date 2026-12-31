@@ -14,10 +14,14 @@ export type FutureMapRow = { id: string; periodLabel: string; start: string; end
   long?: boolean };
 /** 2026-12-27: 見立ての中で話に出た価格。動画の線(level のある行)とは別に、短い線か帯で描く。 */
 export type FutureMapPriceNote = { id: string; start: string; end: string; low: number; high: number; label: string };
+/** 2026-12-31: 予想の言葉を線にした物。said は値段も話に出た点。ほかは向きだけで、高さは過去の動き幅の目安。 */
+export type FutureMapWordLine = { id: string; label: string;
+  points: Array<{ date: string; price: number; low: number; high: number; said: boolean; label: string | null }> };
 export type FutureMapDoc = {
   schemaVersion: 'argus-future-map-public-v1'; updatedAt: string; lastChangedAt?: string | null; today: string;
   rows: FutureMapRow[];
   priceNotes?: FutureMapPriceNote[];
+  wordLines?: FutureMapWordLine[];
   /** 2026-10-23: the server picks the first rows and the long views; the card only lays them out. */
   leadIds?: string[]; outlookIds?: string[];
   status: { position: string; nextAlert: { date: string; label: string }; nextBottom: { date: string; label: string } };
