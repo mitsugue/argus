@@ -157,7 +157,7 @@ export function NikkeiResearchChartView({ chart, future, hasPriceScale=true }: {
     const px = x(p.at), py = y(p.price), spots: Spot[] = [];
     for (const dy of [-10, 18, -22, 30, -34, 42, -46, 54, -58, 66]) for (const dx of [0, 12, -12, 28, -28])
       spots.push([px + dx, py + dy, dx < 0 ? 'end' : dx > 0 ? 'start' : 'middle',
-        Math.abs(dy) > 20 ? line(px, py + (dy < 0 ? -6 : 6), px + dx, py + dy + (dy < 0 ? 3 : -9)) : undefined]);
+        dx || Math.abs(dy) > 20 ? line(px, py + (dy < 0 ? -6 : 6), px + dx, py + dy + (dy < 0 ? 3 : -9)) : undefined]);
     tryPlace(`word-${l.id}-${i}`, `nr-word-label is-word-${l.index}`, p.label, spots);
   }));
   // 金額の入る場所が無い狭い画面では番号だけを置く(金額は下の一覧にある)。
